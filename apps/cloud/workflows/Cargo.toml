@@ -1,0 +1,45 @@
+[package]
+name = "lets_haggle_workflows_worker"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Queue consumers for Lets Haggle Checkout and notification delivery."
+keywords = ["commerce", "cloudflare-workers", "wasm"]
+categories = ["web-programming"]
+authors.workspace = true
+readme = "README.md"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+tracing.workspace = true
+tracing-web.workspace = true
+tracing-subscriber.workspace = true
+worker.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+uuid.workspace = true
+wasm-bindgen = "0.2.108"
+wasm-bindgen-futures = "0.4"
+js-sys = "0.3"
+web-sys = { version = "0.3", features = ["AesGcmParams", "Blob", "Crypto", "CryptoKey", "FormData", "SubtleCrypto", "WorkerGlobalScope"] }
+sha2 = "0.10"
+base64 = "0.22"
+hex = "0.4"
+lets-haggle-workers-shared.workspace = true
+lets-haggle-cloud-core.workspace = true
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+getrandom = { workspace = true, features = ["wasm_js"] }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+getrandom.workspace = true
+
+[dev-dependencies]
+tokio = { version = "1.47.1", features = ["macros", "rt"] }
+proptest = "1"
+
+[lints]
+workspace = true

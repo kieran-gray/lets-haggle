@@ -1,0 +1,58 @@
+{
+  "$schema": "../../../node_modules/wrangler/config-schema.json",
+  "name": "lets-haggle-cloud-web",
+  "compatibility_date": "2026-06-02",
+  "compatibility_flags": [
+    "global_fetch_strictly_public",
+    "nodejs_compat"
+  ],
+  "observability": {
+    "enabled": true,
+  },
+  "route": {
+    "pattern": "app.lets-haggle.com",
+    "custom_domain": true,
+  },
+  "workers_dev": false,
+  "dev": {
+    "port": 4321,
+  },
+  "assets": {
+    "binding": "ASSETS",
+    "directory": "dist/client",
+  },
+  "secrets": {
+    "required": [
+      "CLERK_SECRET_KEY"
+    ],
+  },
+  "vars": {
+    "PUBLIC_CLERK_PUBLISHABLE_KEY": "pk_test_aW4tdmlwZXItNTAuY2xlcmsuYWNjb3VudHMuZGV2JA",
+    "PUBLIC_URL": "https://app.lets-haggle.com",
+  },
+  "services": [
+    {
+      "binding": "BACKEND",
+      "service": "lets-haggle-cloud-worker",
+    },
+  ],
+  "env": {
+    "dev": {
+      "secrets": {
+        "required": [
+          "CLERK_SECRET_KEY"
+        ],
+      },
+      "vars": {
+        "PUBLIC_CLERK_PUBLISHABLE_KEY": "pk_test_aW4tdmlwZXItNTAuY2xlcmsuYWNjb3VudHMuZGV2JA",
+        "PUBLIC_URL": "http://localhost:4321",
+      },
+      "services": [
+        {
+          "binding": "BACKEND",
+          "service": "lets-haggle-cloud-worker-dev",
+        },
+      ],
+    }
+  }
+}

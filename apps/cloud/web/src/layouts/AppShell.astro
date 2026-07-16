@@ -1,0 +1,333 @@
+---
+import {
+  OrganizationSwitcher,
+  Show,
+  UserButton,
+} from "@clerk/astro/components";
+import { api, type ActiveOrg } from "@/lib/api";
+import { routes } from "@/lib/routes";
+import type { IconName } from "@/lib/icons";
+import Icon from "@/components/Icon.astro";
+import ThemeToggle from "@/components/ThemeToggle.astro";
+import ToastMount from "@/components/feedback/ToastMount.astro";
+
+interface BreadcrumbItem {
+  label: string;
+  href?: string;
+}
+
+interface Props {
+  breadcrumb?: BreadcrumbItem[];
+  fullBleed?: boolean;
+  org?: ActiveOrg;
+}
+
+const { breadcrumb = [], fullBleed = false, org: suppliedOrg } = Astro.props;
+const path = Astro.url.pathname;
+const auth = Astro.locals.auth();
+const org = suppliedOrg ?? (await api.organisations.active(auth));
+
+const navItems: { label: string; href: string; icon: IconName }[] = [
+  { label: "Haggles", href: routes.haggles, icon: "swap" },
+  { label: "Offers", href: routes.offers, icon: "stack" },
+];
+---
+
+<div class="drawer lg:drawer-open" data-app-root data-org-id={org.id}>
+  <input
+    id="app-drawer"
+    type="checkbox"
+    class="drawer-toggle"
+    transition:persist
+  />
+  <script is:inline>
+    (function () {
+      try {
+        if (!window.matchMedia("(min-width: 1024px)").matches) return;
+        var saved = localStorage.getItem("lh-drawer-open");
+        if (saved === null) return;
+        var el = document.getElementById("app-drawer");
+        if (el) el.checked = saved === "1";
+      } catch (e) {}
+    })();
+  </script>
+
+  <div
+    class:list={[
+      "drawer-content bg-base-200/35 flex flex-col",
+      fullBleed ? "h-screen overflow-hidden" : "min-h-screen",
+    ]}
+  >
+    <div
+      class="navbar bg-base-100/90 border-base-300 sticky top-0 z-10 h-12! border-b px-3 backdrop-blur-md"
+      transition:persist="lh-navbar"
+    >
+      <div class="navbar-start min-w-0 gap-2">
+        <label
+          for="app-drawer"
+          class="btn btn-ghost btn-square btn-sm drawer-button lg:hidden"
+          aria-label="Open navigation"
+        >
+          <Icon name="menu" />
+        </label>
+        <div class="breadcrumbs min-w-0 py-0 text-sm">
+          <ul data-breadcrumb-list>
+            {
+              breadcrumb.map((item, index) => (
+                <li>
+                  {item.href && index < breadcrumb.length - 1 ? (
+                    <a href={item.href}>{item.label}</a>
+                  ) : (
+                    <span>{item.label}</span>
+                  )}
+                </li>
+              ))
+            }
+          </ul>
+        </div>
+      </div>
+      <div class="navbar-end">
+        <ThemeToggle />
+      </div>
+    </div>
+
+    <main
+      class:list={[
+        "flex-1",
+        fullBleed ? "min-h-0 overflow-hidden" : "p-4 sm:p-6 lg:p-8",
+      ]}
+    >
+      <template data-breadcrumb-tpl>
+        {
+          breadcrumb.map((item, index) => (
+            <li>
+              {item.href && index < breadcrumb.length - 1 ? (
+                <a href={item.href}>{item.label}</a>
+              ) : (
+                <span>{item.label}</span>
+              )}
+            </li>
+          ))
+        }
+      </template>
+      <slot />
+    </main>
+  </div>
+
+  <div
+    class="drawer-side is-drawer-close:overflow-visible z-20"
+    transition:persist="lh-sidebar"
+  >
+    <label for="app-drawer" aria-label="Close navigation" class="drawer-overlay"
+    ></label>
+    <div
+      class="is-drawer-close:w-14 is-drawer-open:w-60 is-drawer-close:overflow-visible is-drawer-open:overflow-hidden bg-base-100 border-base-300 flex min-h-full flex-col items-start border-r"
+    >
+      <a
+        href={routes.haggles}
+        class="border-base-300 is-drawer-close:justify-center flex h-16 w-full shrink-0 items-center gap-3 border-b px-3"
+      >
+        <img
+          src="/favicon.svg"
+          alt=""
+          width="24"
+          height="24"
+          class="size-6 shrink-0"
+        />
+        <span
+          class="is-drawer-close:hidden text-sm font-semibold tracking-tight whitespace-nowrap"
+          >Lets Haggle</span
+        >
+      </a>
+
+      <Show when="signed-in">
+        <div
+          class="is-drawer-close:justify-center border-base-300 relative flex min-h-13 w-full border-b p-2"
+          data-org-switcher-wrap
+        >
+          <div
+            class="skeleton rounded-field absolute inset-2"
+            data-org-skeleton
+            aria-hidden="true"
+          >
+          </div>
+          <OrganizationSwitcher
+            hidePersonal={true}
+            afterCreateOrganizationUrl="/onboarding"
+            afterSelectOrganizationUrl="/"
+            afterLeaveOrganizationUrl="/"
+            appearance={{
+              elements: {
+                rootBox: "w-full",
+                organizationSwitcherTrigger:
+                  "w-full justify-between gap-2 px-2 py-1.5 rounded-field text-base-content hover:bg-base-200",
+              },
+            }}
+          />
+        </div>
+
+        <nav class="w-full grow px-2 py-4" aria-label="Primary">
+          <div
+            class="text-base-content/40 is-drawer-close:hidden px-3 pb-2 text-[10px] font-medium tracking-[0.18em] uppercase"
+          >
+            Negotiation desk
+          </div>
+          <ul class="menu menu-sm w-full gap-1 p-0">
+            {
+              navItems.map((item) => (
+                <li>
+                  <a
+                    href={item.href}
+                    data-nav-link
+                    class:list={[
+                      "is-drawer-close:tooltip is-drawer-close:tooltip-right py-2.5",
+                      (path === item.href ||
+                        path.startsWith(`${item.href}/`)) &&
+                        "active",
+                    ]}
+                    data-tip={item.label}
+                  >
+                    <Icon name={item.icon} class="size-5 shrink-0" />
+                    <span class="is-drawer-close:hidden">{item.label}</span>
+                  </a>
+                </li>
+              ))
+            }
+          </ul>
+        </nav>
+      </Show>
+
+      <Show when="signed-out">
+        <div class="grow"></div>
+      </Show>
+
+      <Show when="signed-in">
+        <div class="border-base-300 w-full shrink-0 border-t">
+          <div
+            class="is-drawer-close:justify-center flex items-center gap-2 px-4 py-3"
+          >
+            <UserButton />
+            <span
+              class="text-base-content/50 is-drawer-close:hidden truncate text-sm"
+              >Account</span
+            >
+          </div>
+
+          <div
+            class="is-drawer-close:tooltip is-drawer-close:tooltip-right border-base-300 flex w-full justify-center border-t p-2"
+            data-tip="Expand"
+          >
+            <label
+              for="app-drawer"
+              class="btn btn-ghost btn-sm btn-square drawer-button is-drawer-open:rotate-y-180 w-full"
+              aria-label="Collapse navigation"
+            >
+              <Icon name="chevrons-right" class="size-4" />
+            </label>
+          </div>
+        </div>
+      </Show>
+    </div>
+  </div>
+</div>
+
+<ToastMount />
+
+<style>
+  [data-org-switcher-wrap]:has(button) [data-org-skeleton] {
+    display: none;
+  }
+</style>
+
+<script>
+  interface ShellWindow extends Window {
+    __lhShellBound?: boolean;
+    __lhOrganisationWatchBound?: boolean;
+  }
+
+  const shellWindow = window as ShellWindow;
+
+  function syncBreadcrumb() {
+    const template = document.querySelector<HTMLTemplateElement>(
+      "main template[data-breadcrumb-tpl]",
+    );
+    const list = document.querySelector("[data-breadcrumb-list]");
+    if (template && list) {
+      list.replaceChildren(template.content.cloneNode(true));
+    }
+  }
+
+  function syncActiveNav() {
+    const path = window.location.pathname;
+    document
+      .querySelectorAll<HTMLAnchorElement>("[data-nav-link]")
+      .forEach((link) => {
+        const href = link.getAttribute("href") ?? "";
+        link.classList.toggle(
+          "active",
+          path === href || (href !== "/" && path.startsWith(`${href}/`)),
+        );
+      });
+  }
+
+  function bindDrawerPersist() {
+    const toggle = document.getElementById(
+      "app-drawer",
+    ) as HTMLInputElement | null;
+    if (!toggle || toggle.dataset.persistBound) return;
+    toggle.dataset.persistBound = "1";
+    toggle.addEventListener("change", () => {
+      if (!window.matchMedia("(min-width: 1024px)").matches) return;
+      try {
+        localStorage.setItem("lh-drawer-open", toggle.checked ? "1" : "0");
+      } catch {}
+    });
+  }
+
+  function watchOrganisation() {
+    if (shellWindow.__lhOrganisationWatchBound) return;
+    const initialOrganisationId =
+      document.querySelector<HTMLElement>("[data-app-root]")?.dataset.orgId;
+    if (!initialOrganisationId) return;
+
+    const watch = () => {
+      if (!window.Clerk?.loaded) {
+        window.setTimeout(watch, 50);
+        return;
+      }
+      shellWindow.__lhOrganisationWatchBound = true;
+      window.Clerk.addListener(
+        ({ organization }) => {
+          if (organization?.id && organization.id !== initialOrganisationId) {
+            window.location.assign("/");
+          }
+        },
+        { skipInitialEmit: true },
+      );
+    };
+
+    watch();
+  }
+
+  function bootShell() {
+    syncBreadcrumb();
+    syncActiveNav();
+    bindDrawerPersist();
+    watchOrganisation();
+  }
+
+  if (!shellWindow.__lhShellBound) {
+    shellWindow.__lhShellBound = true;
+    document.addEventListener("astro:page-load", bootShell);
+    document.addEventListener("click", (event) => {
+      const link = (event.target as HTMLElement).closest("[data-nav-link]");
+      if (!link || !window.matchMedia("(max-width: 1023px)").matches) return;
+      const toggle = document.getElementById(
+        "app-drawer",
+      ) as HTMLInputElement | null;
+      if (toggle) toggle.checked = false;
+    });
+  }
+
+  bootShell();
+</script>

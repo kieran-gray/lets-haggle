@@ -1,0 +1,98 @@
+---
+import HaggleLayout from '@/layouts/HaggleLayout.astro';
+
+const title = 'About Kieran | Lets Haggle';
+const description =
+	'Meet Kieran, the independent software builder behind Lets Haggle, and read why he is building a clearer way to agree subscription packages.';
+---
+
+<HaggleLayout
+	{title}
+	{description}
+	image="/og/about.png"
+	imageAlt="Kieran, the independent software builder behind Lets Haggle"
+>
+	<main id="main" class="about-page">
+		<section class="about-intro ruled-section">
+			<div class="about-intro-copy">
+				<p class="kicker"><span></span>The person behind Lets Haggle</p>
+				<h1><span>Hi, I am</span><em>Kieran.</em></h1>
+				<p class="about-lede">
+					I design and build Lets Haggle (among other things). I want to help solopreneurs and small
+					businesses like me create subsciption packages that are fair and that work for everyone.
+				</p>
+			</div>
+
+			<figure class="maker-portrait">
+				<img
+					src="/1706370611566.jpeg"
+					alt="Kieran sitting on a woodland log beside a Rottweiler"
+					width="400"
+					height="400"
+					loading="eager"
+				/>
+				<figcaption>Kieran Gray · Builder (And Hank · Dog)</figcaption>
+			</figure>
+		</section>
+
+		<section class="about-story ruled-section">
+			<div class="about-story-label"><span></span><p>Why this product</p></div>
+			<div class="about-prose">
+				<h2>Pricing software shouldn't mean losing the right customer.</h2>
+				<p>
+					Pricing is hard. Creating tiers that keep customers happy while protecting a healthy
+					bottom line is even harder.
+				</p>
+				<p>
+					Every new feature has to live somewhere, but rigid tiers rarely reflect how customers
+					actually use a product. Someone may be ready to subscribe if they could access one feature
+					from a higher tier, start with fewer seats, or make a smaller initial commitment.
+				</p>
+				<p>
+					I experienced this while building <a
+						href="https://www.searchcrucible.com"
+						target="_blank"
+						rel="noopener noreferrer">SearchCrucible.com</a
+					>. There were too many possible use cases, and too many pricing levers, to create a
+					package for every type of customer. As software becomes more flexible, especially with AI
+					products, this problem is becoming increasingly common.
+				</p>
+				<p>
+					That is why I created LetsHaggle: to remove the friction between fixed pricing and what a
+					customer actually needs. Businesses can consider offers without hiding their prices or
+					forcing people into a sales call, while customers can begin their subscription feeling
+					like they have already had a win.
+				</p>
+				<div class="about-actions">
+					<a class="button" href="mailto:kieran@lets-haggle.com?subject=Hello%20Kieran"
+						>Email me <span aria-hidden="true">→</span></a
+					>
+					<a
+						class="button button-linkedin"
+						href="https://www.linkedin.com/in/kieran-g/"
+						target="_blank"
+						rel="me noopener noreferrer">Connect with me <span aria-hidden="true">↗</span></a
+					>
+				</div>
+			</div>
+		</section>
+
+		<section class="about-principles" aria-label="What guides the product">
+			<article>
+				<span>Clarity</span><h3>Keep the deal visible</h3><p>
+					Both people should understand what changed, what it costs, and what they are accepting.
+				</p>
+			</article>
+			<article>
+				<span>Agency</span><h3>Let people decide</h3><p>
+					The product supports a conversation. It does not profile a customer or invent pressure.
+				</p>
+			</article>
+			<article>
+				<span>Focus</span><h3>Stay deliberately small</h3><p>
+					The first version solves one narrow problem well and says plainly where it stops.
+				</p>
+			</article>
+		</section>
+	</main>
+</HaggleLayout>

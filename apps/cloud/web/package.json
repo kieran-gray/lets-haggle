@@ -1,0 +1,50 @@
+{
+  "name": "lets-haggle-web",
+  "type": "module",
+  "version": "0.0.1",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev": "astro dev",
+    "dev:wrangler": "CLOUDFLARE_ENV=dev npm run build && wrangler dev --config dist/server/wrangler.json --env dev --inspector-port=9230",
+    "build": "astro build",
+    "preview": "CLOUDFLARE_ENV=dev npm run build && wrangler dev --config dist/server/wrangler.json --env dev",
+    "deploy": "npm run build && wrangler deploy --config dist/server/wrangler.json",
+    "astro": "astro",
+    "cf-typegen": "wrangler types",
+    "lint": "eslint . --fix",
+    "lint:check": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "astro check",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@astrojs/cloudflare": "^13.6.0",
+    "@clerk/astro": "^3.3.2",
+    "@tailwindcss/typography": "^0.5.20",
+    "@tailwindcss/vite": "^4.3.0",
+    "@tanstack/react-query": "^5.100.14",
+    "astro": "^6.4.2",
+    "daisyui": "^5.5.20",
+    "lucide": "^1.22.0",
+    "react": "^19.2.7",
+    "react-dom": "^19.2.7",
+    "tailwindcss": "^4.3.0"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.9",
+    "@eslint/js": "^9.0.0",
+    "eslint": "^9.0.0",
+    "eslint-plugin-astro": "^1.0.0",
+    "eslint-plugin-react-hooks": "^5.0.0",
+    "prettier": "3.6.2",
+    "prettier-plugin-astro": "^0.14.0",
+    "prettier-plugin-tailwindcss": "^0.6.0",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.0.0",
+    "vitest": "^4.1.8"
+  }
+}

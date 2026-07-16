@@ -1,0 +1,28 @@
+---
+import Layout from "@/layouts/Layout.astro";
+import AppShell from "@/layouts/AppShell.astro";
+import Island from "@/components/Island.astro";
+import PageColumn from "@/components/PageColumn.astro";
+import { api } from "@/lib/api";
+import { routes } from "@/lib/routes";
+
+const org = await api.organisations.active(Astro.locals.auth());
+---
+
+<Layout
+  title="New offer · Lets Haggle"
+  description="Commit a complete commercial baseline and its negotiation rules."
+>
+  <AppShell
+    org={org}
+    breadcrumb={[
+      { label: "Offers", href: routes.offers },
+      { label: "New offer" },
+    ]}
+  >
+    <PageColumn>
+      <h1 class="sr-only">Create offer</h1>
+      <Island name="OfferWorkbench" props={{ org }} />
+    </PageColumn>
+  </AppShell>
+</Layout>

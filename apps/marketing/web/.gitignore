@@ -1,0 +1,4 @@
+.env
+.claude
+# Generated OG card images (built by scripts/generate-og.mjs)
+public/og/

@@ -1,0 +1,24 @@
+{
+  "name": "lets-haggle-widget",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./app": "./src/app.ts",
+    "./config": "./src/config.ts"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "node build.mjs && node dev/serve.mjs",
+    "deploy": "node build.mjs && wrangler deploy",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "devDependencies": {
+    "@fontsource-variable/jetbrains-mono": "^5.2.5",
+    "esbuild": "^0.27.0",
+    "typescript": "^6.0.3",
+    "vitest": "^4.1.8"
+  }
+}

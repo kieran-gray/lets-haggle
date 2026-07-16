@@ -1,0 +1,30 @@
+---
+import Layout from "@/layouts/Layout.astro";
+import AppShell from "@/layouts/AppShell.astro";
+import Island from "@/components/Island.astro";
+import PageColumn from "@/components/PageColumn.astro";
+import { api } from "@/lib/api";
+import { routes } from "@/lib/routes";
+
+const { session: sessionId } = Astro.params;
+if (!sessionId) return Astro.redirect(routes.haggles);
+const org = await api.organisations.active(Astro.locals.auth());
+---
+
+<Layout
+  title="Live Haggle · Lets Haggle"
+  description="Review and answer one exact customer proposal."
+>
+  <AppShell
+    org={org}
+    breadcrumb={[
+      { label: "Haggles", href: routes.haggles },
+      { label: "Live proposal" },
+    ]}
+  >
+    <PageColumn>
+      <h1 class="sr-only">Review haggle</h1>
+      <Island name="HaggleDesk" props={{ org, sessionId }} />
+    </PageColumn>
+  </AppShell>
+</Layout>

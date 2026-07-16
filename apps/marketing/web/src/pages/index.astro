@@ -1,0 +1,345 @@
+---
+import FounderBanner from '@/components/haggle/FounderBanner.astro';
+import HaggleLayout from '@/layouts/HaggleLayout.astro';
+
+const title = 'Lets Haggle | Flexible subscriptions for small businesses';
+const description =
+	'Let customers shape a subscription that fits. Lets Haggle adds a clear, human negotiation step before checkout.';
+---
+
+<HaggleLayout {title} {description}>
+	<main id="main">
+		<section class="hero ruled-section">
+			<div class="hero-grid" aria-hidden="true"></div>
+			<div class="hero-copy">
+				<p class="kicker"><span></span>A fairer first step for subscriptions</p>
+				<h1>Let your customer<br /><em>start with a win.</em></h1>
+				<p class="hero-intro">
+					Lets Haggle gives a customer room to shape the package and payment before they commit. You
+					set the boundaries. A real person makes the call.
+				</p>
+				<div class="hero-actions">
+					<a class="button" href="#how">See how it works <span aria-hidden="true">↘</span></a>
+					<a class="text-link" href="/about"
+						>Why I am building this <span aria-hidden="true">→</span></a
+					>
+				</div>
+			</div>
+
+			<div class="deal-stage" aria-label="Example Lets Haggle negotiation">
+				<div class="stage-note note-owner"><span>01</span> You make the first offer</div>
+				<div class="stage-note note-customer"><span>02</span> They shape it to fit</div>
+
+				<article class="deal-window">
+					<header class="deal-window-bar">
+						<div class="window-brand"><b>LH</b><span>Oak &amp; Signal</span></div>
+						<span class="deal-status"><i></i> Your turn</span>
+						<span class="deal-window-close" aria-hidden="true">×</span>
+					</header>
+
+					<div class="deal-body">
+						<div class="proposal-side owner-side">
+							<p class="side-label">THE ORIGINAL OFFER</p>
+							<div class="person">
+								<span>KG</span><div>
+									<b>Kieran's offer</b><small>Sent today, 10:42</small>
+								</div>
+							</div>
+							<div class="proposal-card muted-card">
+								<div><span>Studio plan</span><b>£79 / month</b></div>
+								<div><span>Onboarding</span><b>£250 once</b></div>
+								<div><span>Support</span><b>Email</b></div>
+							</div>
+						</div>
+
+						<div class="deal-spine">
+							<span class="turn-token">YOUR MOVE</span>
+							<div class="spine-line"></div>
+							<div class="deal-seal">LH</div>
+							<div class="spine-line"></div>
+							<small>1 change</small>
+						</div>
+
+						<div class="proposal-side customer-side">
+							<p class="side-label">YOUR COUNTEROFFER</p>
+							<div class="counter-heading">
+								<div>
+									<b>Make it work for you</b><small>Change the fields in brass</small>
+								</div><span>Draft</span>
+							</div>
+							<div class="proposal-card active-card">
+								<div>
+									<span>Studio plan</span><label
+										><span class="sr-only">Monthly price</span><input
+											id="price-range"
+											type="range"
+											min="59"
+											max="79"
+											value="69"
+										/></label
+									><b><output id="monthly-price">£69</output> / month</b>
+								</div>
+								<div><span>Onboarding</span><b>£250 once</b></div>
+								<div><span>Support</span><b>Email</b></div>
+							</div>
+							<div class="counter-total">
+								<span>Your first payment</span><strong
+									><output id="first-payment">£319</output></strong
+								>
+							</div>
+							<button class="deal-action" type="button">
+								<span class="deal-action-label" aria-live="polite">Send this counteroffer</span>
+								<span aria-hidden="true">→</span>
+							</button>
+						</div>
+					</div>
+				</article>
+
+				<div class="stage-caption">
+					<span>Example offer</span>
+					<p>The customer changes only what you have chosen to make negotiable.</p>
+				</div>
+			</div>
+		</section>
+
+		<section id="why" class="belief-section ruled-section">
+			<div class="section-heading">
+				<p class="kicker"><span></span>Why this exists</p>
+				<h2>Subscriptions ask for trust.<br /><em>A little flexibility helps.</em></h2>
+				<p>
+					A customer might like what you sell and still need a smaller first payment, fewer seats,
+					or a different starting package. Today, that conversation usually dies in a contact form.
+				</p>
+			</div>
+
+			<div class="outcome-grid">
+				<article class="outcome-card win-card">
+					<div class="outcome-number">01</div>
+					<div>
+						<p class="card-label">A better beginning</p>
+						<h3>Start the subscription with a win</h3>
+						<p>
+							Let a customer make a sensible first counteroffer instead of leaving your site. The
+							final terms stay visible to both of you.
+						</p>
+					</div>
+					<div class="mini-receipt">
+						<div><span>Original first payment</span><s>£329</s></div>
+						<div><span>Agreed first payment</span><strong>£299</strong></div>
+						<footer><i></i> Both people accepted</footer>
+					</div>
+				</article>
+
+				<article class="outcome-card fit-card">
+					<div class="outcome-number">02</div>
+					<div>
+						<p class="card-label">A plan that fits</p>
+						<h3>Shape payment around real needs</h3>
+						<p>
+							Choose what can move: the monthly price, the first payment, quantities, or optional
+							parts of the package. Your private limits stay private.
+						</p>
+					</div>
+					<div class="fit-controls" aria-hidden="true">
+						<div><span>Seats</span><b>4</b><i style="--fill: 46%"></i></div>
+						<div><span>Monthly price</span><b>£69</b><i style="--fill: 68%"></i></div>
+						<div class="fit-toggle">
+							<span>Priority support</span><b>Not included</b>
+						</div>
+					</div>
+				</article>
+			</div>
+		</section>
+
+		<section id="pricing-problem" class="pricing-story ruled-section">
+			<div class="pricing-story-copy">
+				<p class="kicker"><span></span>Packages cannot cover everyone</p>
+				<h2>Customers will want combinations<br /><em>you did not publish.</em></h2>
+				<p class="story-lead">
+					Solopreneurs often turn a growing list of features into a few neat packages. That keeps
+					the pricing page readable, but it also forces you to guess which features people will want
+					together.
+				</p>
+				<p>
+					One customer may need a feature from the top package and very little of the usage bundled
+					with it. Let them show you the combination they need. You can decide whether it still
+					makes sense to serve them.
+				</p>
+			</div>
+
+			<div class="pricing-workbench" aria-label="Example customer package request">
+				<header class="workbench-header">
+					<span>Your published packages</span>
+					<span class="plan-pill">EXAMPLE</span>
+				</header>
+
+				<div class="package-options">
+					<div class="package-card">
+						<span>STARTER</span>
+						<b>Core product</b>
+						<small>Standard usage</small>
+						<small>Your branding</small>
+					</div>
+					<div class="package-card package-card-full">
+						<span>COMPLETE</span>
+						<b>Core product</b>
+						<small>Higher usage</small>
+						<small>Every feature</small>
+					</div>
+				</div>
+
+				<div class="customer-mix">
+					<div>
+						<span>WHAT THIS CUSTOMER ASKS FOR</span>
+						<strong>Their own combination</strong>
+					</div>
+					<ul>
+						<li><i>✓</i> Core product</li>
+						<li><i>✓</i> One advanced feature</li>
+						<li><i>✓</i> Standard usage</li>
+						<li><i>×</i> Everything else</li>
+					</ul>
+				</div>
+				<div class="workbench-note"><i></i><span>Let them tell you what fits.</span></div>
+			</div>
+		</section>
+
+		<section id="how" class="how-section ruled-section">
+			<div class="section-heading compact-heading">
+				<p class="kicker"><span></span>How it works</p>
+				<h2>A clear route from<br /><em>offer to agreement.</em></h2>
+			</div>
+
+			<div class="steps">
+				<article>
+					<span class="step-index">01</span>
+					<div class="step-icon offer-icon" aria-hidden="true">
+						<span></span><span></span><span></span>
+					</div>
+					<h3>You set the offer</h3>
+					<p>Pick the package, decide what can change, and set the limits you are happy with.</p>
+				</article>
+				<article>
+					<span class="step-index">02</span>
+					<div class="step-icon exchange-icon" aria-hidden="true">
+						<span>→</span><span>←</span>
+					</div>
+					<h3>You trade proposals</h3>
+					<p>Each person takes a turn. Every proposal is complete, priced, and easy to compare.</p>
+				</article>
+				<article>
+					<span class="step-index">03</span>
+					<div class="step-icon seal-icon" aria-hidden="true"><span>✓</span></div>
+					<h3>You seal one agreement</h3>
+					<p>When you both accept the same offer, the exact deal is frozen before checkout.</p>
+				</article>
+			</div>
+		</section>
+
+		<section id="fit" class="fit-section ruled-section">
+			<div class="section-heading compact-heading">
+				<p class="kicker"><span></span>Truth in the limitations</p>
+				<h2>Useful for a specific kind<br /><em>of small business.</em></h2>
+				<p>
+					The first version is deliberately narrow. That makes it easier to know if it fits your
+					business.
+				</p>
+			</div>
+
+			<div class="fit-table">
+				<div class="fit-column yes-column">
+					<header><span>GOOD FIT</span><b>Lets talk</b></header>
+					<ul>
+						<li>
+							<i>✓</i><span
+								><b>You sell software or digital services</b><small
+									>The first release focuses on B2B subscriptions.</small
+								></span
+							>
+						</li>
+						<li>
+							<i>✓</i><span
+								><b>You know your customers</b><small
+									>You want to review each counteroffer yourself.</small
+								></span
+							>
+						</li>
+						<li>
+							<i>✓</i><span
+								><b>Your package has room to move</b><small
+									>Price, quantity, or optional items can change.</small
+								></span
+							>
+						</li>
+					</ul>
+				</div>
+				<div class="fit-column no-column">
+					<header><span>NOT YET</span><b>Worth knowing</b></header>
+					<ul>
+						<li>
+							<i>×</i><span
+								><b>Physical goods and shipping</b><small
+									>Inventory and delivery are outside the first release.</small
+								></span
+							>
+						</li>
+						<li>
+							<i>×</i><span
+								><b>Changes to existing subscriptions</b><small
+									>Lets Haggle starts with new agreements.</small
+								></span
+							>
+						</li>
+						<li>
+							<i>×</i><span
+								><b>Automatic pricing by customer data</b><small
+									>There is no profiling or hidden willingness score.</small
+								></span
+							>
+						</li>
+					</ul>
+				</div>
+			</div>
+		</section>
+
+		<FounderBanner />
+
+		<section id="early-access" class="cta-section ruled-section">
+			<div class="cta-copy">
+				<p class="kicker"><span></span>Early access</p>
+				<h2>Have a subscription that<br /><em>could use some give?</em></h2>
+				<p>
+					I am looking for a small number of solopreneurs to build with. Reach out and I will
+					answer.
+				</p>
+			</div>
+			<a
+				class="button button-large"
+				href="mailto:kieran@lets-haggle.com?subject=Lets%20Haggle%20early%20access"
+				>Tell me what you sell <span aria-hidden="true">→</span></a
+			>
+		</section>
+	</main>
+
+	<script>
+		const range = document.querySelector<HTMLInputElement>('#price-range');
+		const monthly = document.querySelector<HTMLOutputElement>('#monthly-price');
+		const firstPayment = document.querySelector<HTMLOutputElement>('#first-payment');
+		const sendExample = document.querySelector<HTMLButtonElement>('.deal-action');
+		const sendExampleLabel = document.querySelector<HTMLElement>('.deal-action-label');
+
+		const updateExample = () => {
+			if (!range || !monthly || !firstPayment) return;
+			const price = Number(range.value);
+			monthly.value = `£${price}`;
+			firstPayment.value = `£${price + 250}`;
+		};
+
+		range?.addEventListener('input', updateExample);
+		sendExample?.addEventListener('click', () => {
+			if (!sendExampleLabel) return;
+			sendExampleLabel.textContent = 'Example counteroffer sent';
+			sendExample.disabled = true;
+		});
+	</script>
+</HaggleLayout>

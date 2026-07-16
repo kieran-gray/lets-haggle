@@ -1,0 +1,36 @@
+{
+  "$schema": "../../../node_modules/wrangler/config-schema.json",
+  "name": "lets-haggle-widget",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-06-05",
+  "workers_dev": false,
+  "route": {
+    "pattern": "haggle.lets-haggle.com",
+    "custom_domain": true,
+  },
+  "assets": {
+    "directory": "./dist",
+    "run_worker_first": [
+      "/v1/embed/bootstrap",
+      "/v1/haggles",
+      "/v1/haggles/*",
+      "/resume/*",
+    ],
+  },
+  "vars": {
+    "CLOUDFLARE_SITEVERIFY_URL": "https://challenges.cloudflare.com/turnstile/v0/siteverify",
+    "CLOUDFLARE_TURNSTILE_SITE_KEY": "0x4AAAAAAD3Vpayl6Y8wBgUh",
+  },
+  "kv_namespaces": [
+    {
+      "binding": "WIDGET_KV",
+      "id": "REPLACE_WITH_LETS_HAGGLE_WIDGET_KV_ID",
+    },
+  ],
+  "services": [
+    {
+      "binding": "CONTROL_PLANE",
+      "service": "lets-haggle-cloud-worker",
+    },
+  ],
+}

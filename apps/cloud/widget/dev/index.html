@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Northline Studio annual programme</title>
+    <style>
+      @font-face {
+        font-family: "JetBrains Mono";
+        src: url("/v1/fonts/jetbrains-mono.woff2") format("woff2");
+        font-display: swap;
+      }
+      :root {
+        color-scheme: light;
+        font-family: "JetBrains Mono", monospace;
+        color: #24231f;
+        background: #f1ece2;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+      }
+      header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 20px clamp(20px, 5vw, 72px);
+        border-bottom: 1px solid #d9d0c1;
+        background: #fbf8f1;
+      }
+      .wordmark {
+        font-weight: 800;
+        letter-spacing: -0.06em;
+      }
+      nav {
+        display: flex;
+        gap: 24px;
+        color: rgba(36, 35, 31, 0.55);
+        font-size: 11px;
+      }
+      main {
+        display: grid;
+        grid-template-columns: minmax(0, 1.15fr) minmax(320px, 0.85fr);
+        min-height: calc(100vh - 61px);
+      }
+      .story {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        padding: clamp(44px, 8vw, 120px);
+        background: #315f73;
+        color: #fbf8f1;
+      }
+      .kicker,
+      .eyebrow {
+        margin: 0 0 16px;
+        font-size: 10px;
+        font-weight: 800;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+      }
+      h1 {
+        max-width: 720px;
+        margin: 0;
+        font-size: clamp(42px, 7vw, 92px);
+        line-height: 0.98;
+        letter-spacing: -0.085em;
+      }
+      .story p:last-child {
+        max-width: 600px;
+        margin: 28px 0 0;
+        color: rgba(251, 248, 241, 0.72);
+        line-height: 1.7;
+      }
+      .offer {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        padding: clamp(32px, 6vw, 86px);
+        background: #fbf8f1;
+      }
+      .eyebrow {
+        color: #87682f;
+      }
+      h2 {
+        margin: 0;
+        font-size: clamp(26px, 3vw, 42px);
+        letter-spacing: -0.06em;
+      }
+      .price {
+        margin: 16px 0 28px;
+        font-size: 30px;
+        font-weight: 800;
+      }
+      .line {
+        display: flex;
+        justify-content: space-between;
+        gap: 20px;
+        padding: 13px 0;
+        border-top: 1px solid #d9d0c1;
+        font-size: 12px;
+      }
+      .hint {
+        margin: 28px 0 0;
+        padding: 16px;
+        border: 1px solid #d9d0c1;
+        color: rgba(36, 35, 31, 0.65);
+        font-size: 11px;
+        line-height: 1.7;
+      }
+      .hint a {
+        color: #315f73;
+        font-weight: 800;
+      }
+      .checkout {
+        position: fixed;
+        inset: 0;
+        display: none;
+        place-items: center;
+        z-index: 2147483647;
+        padding: 24px;
+        background: #315f73;
+        color: #fbf8f1;
+        text-align: center;
+      }
+      .checkout[data-open="true"] {
+        display: grid;
+      }
+      .checkout h2 {
+        max-width: 620px;
+        font-size: clamp(32px, 6vw, 72px);
+      }
+      .checkout p {
+        max-width: 560px;
+        line-height: 1.7;
+        color: rgba(251, 248, 241, 0.72);
+      }
+      @media (max-width: 780px) {
+        nav {
+          display: none;
+        }
+        main {
+          grid-template-columns: 1fr;
+        }
+        .story {
+          min-height: 56vh;
+        }
+      }
+    </style>
+    <script>
+      window.turnstile = {
+        render(container, options) {
+          container.dataset.demoVerification = "ready";
+          container._demoOptions = options;
+          return "demo-widget";
+        },
+        execute(container) {
+          queueMicrotask(() => container._demoOptions.callback("demo-token"));
+        },
+        reset() {},
+      };
+    </script>
+  </head>
+  <body>
+    <header>
+      <span class="wordmark">NORTHLINE / STUDIO</span>
+      <nav><span>Work</span><span>Approach</span><span>Journal</span></nav>
+    </header>
+    <main>
+      <section class="story">
+        <p class="kicker">Annual partnerships · 2026</p>
+        <h1>One studio. A year of work.</h1>
+        <p>
+          A reserved creative team for planned campaigns, product launches, and
+          the moments that cannot wait for a new procurement cycle.
+        </p>
+      </section>
+      <section class="offer">
+        <p class="eyebrow">Prepared package</p>
+        <h2>Studio annual programme</h2>
+        <p class="price">£12,000</p>
+        <div class="line">
+          <span>Creative studio retainer</span><strong>£6,500</strong>
+        </div>
+        <div class="line">
+          <span>Post-production allowance</span><strong>£3,500</strong>
+        </div>
+        <div class="line">
+          <span>Priority turnaround</span><strong>£2,000</strong>
+        </div>
+        <p class="hint">
+          Open the offer at the bottom right. Make a counteroffer and Northline
+          will return a fixed best price. Accept it to complete the demo flow.
+          <a href="/?preview=entry&amp;recovery=notification"
+            >Rehearse a delayed return email.</a
+          >
+        </p>
+      </section>
+    </main>
+    <section class="checkout" id="checkout">
+      <div>
+        <p class="eyebrow">Stripe-hosted Checkout handoff</p>
+        <h2>The agreement reached the merchant payment flow.</h2>
+        <p>
+          This local screen stands in for Stripe Checkout. Lets Haggle hands off
+          the exact accepted package; the merchant remains responsible for
+          payment status, receipts, fulfilment, and webhooks.
+        </p>
+      </div>
+    </section>
+    <script
+      defer
+      src="/v1/embed.js"
+      data-lh-offer="ofr_test.b3JnX2RlbW8.c3R1ZGlvX2FubnVhbA"
+      data-lh-endpoint=""
+      data-lh-position="br"
+    ></script>
+    <script>
+      const params = new URLSearchParams(location.search);
+      if (params.has("checkout"))
+        document.getElementById("checkout").dataset.open = "true";
+      if (params.get("preview") === "entry")
+        window.addEventListener("load", () => window.LetsHaggle.open());
+    </script>
+  </body>
+</html>

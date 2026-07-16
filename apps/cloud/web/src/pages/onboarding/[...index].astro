@@ -1,0 +1,16 @@
+---
+import { OrganizationList } from "@clerk/astro/components";
+import AuthLayout from "@/layouts/AuthLayout.astro";
+import { routes } from "@/lib/routes";
+
+const auth = Astro.locals.auth();
+if (auth.orgId) return Astro.redirect(routes.home);
+---
+
+<AuthLayout title="Set up your owner space · Lets Haggle">
+  <OrganizationList
+    hidePersonal={true}
+    afterCreateOrganizationUrl={routes.home}
+    afterSelectOrganizationUrl={routes.home}
+  />
+</AuthLayout>

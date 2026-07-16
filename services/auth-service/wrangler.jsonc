@@ -1,0 +1,55 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "lets-haggle-auth-service-worker",
+  "main": "build/worker/shim.mjs",
+  "compatibility_date": "2026-06-05",
+  "compatibility_flags": ["nodejs_compat"],
+  "build": {
+    "command": "cargo install -q worker-build --version '=0.8.4' && worker-build --release",
+  },
+  "workers_dev": true,
+  "observability": {
+    "logs": { "enabled": true },
+    "traces": { "enabled": true },
+  },
+  "kv_namespaces": [
+    {
+      "binding": "LETS_HAGGLE_AUTH_JWKS_CACHE",
+      "id": "REPLACE_WITH_LETS_HAGGLE_AUTH_KV_ID",
+    },
+  ],
+  "vars": {
+    "ENVIRONMENT": "production",
+    "ALLOWED_ORIGINS": "https://app.lets-haggle.invalid",
+    "AUTH_ISSUERS": {
+      "clerk": {
+        "issuer_url": "https://clerk.lets-haggle.invalid/",
+        "jwks_path": ".well-known/jwks.json",
+        "audience": "",
+        "name": "Clerk",
+      },
+    },
+  },
+  "env": {
+    "dev": {
+      "kv_namespaces": [
+        {
+          "binding": "LETS_HAGGLE_AUTH_JWKS_CACHE",
+          "id": "REPLACE_WITH_LETS_HAGGLE_AUTH_KV_ID",
+        },
+      ],
+      "vars": {
+        "ENVIRONMENT": "dev",
+        "ALLOWED_ORIGINS": "http://localhost:4321",
+        "AUTH_ISSUERS": {
+          "clerk": {
+            "issuer_url": "https://in-viper-50.clerk.accounts.dev/",
+            "jwks_path": ".well-known/jwks.json",
+            "audience": "",
+            "name": "Clerk",
+          },
+        },
+      },
+    },
+  },
+}

@@ -1,0 +1,494 @@
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none !important;
+}
+
+.drawer-side > :not(.drawer-overlay) {
+  transition:
+    translate 0.3s ease-out,
+    width 0.28s cubic-bezier(0.33, 1, 0.68, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drawer-side > :not(.drawer-overlay) {
+    transition: none;
+  }
+}
+
+.drawer-side .menu li > [data-nav-link].active {
+  color: var(--color-primary);
+  background-color: color-mix(in srgb, var(--color-primary) 12%, transparent);
+}
+.drawer-side .menu li > [data-nav-link].active:hover {
+  color: var(--color-primary);
+  background-color: color-mix(in srgb, var(--color-primary) 16%, transparent);
+}
+
+.stats.home-stats {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-flow: row;
+  overflow-x: hidden;
+}
+.stats.home-stats > .stat {
+  min-width: 0;
+  border-inline-end: none;
+  border-block-end: none;
+}
+.stats.home-stats > .stat:nth-child(odd) {
+  border-inline-end: var(--border) dashed
+    color-mix(in oklab, currentColor 10%, transparent);
+}
+.stats.home-stats > .stat:nth-child(-n + 2) {
+  border-block-end: var(--border) dashed
+    color-mix(in oklab, currentColor 10%, transparent);
+}
+
+@media (min-width: 640px) {
+  .stats.home-stats {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    overflow-x: auto;
+  }
+  .stats.home-stats > .stat:not(:last-child) {
+    border-inline-end: var(--border) dashed
+      color-mix(in oklab, currentColor 10%, transparent);
+  }
+  .stats.home-stats > .stat:nth-child(-n + 2) {
+    border-block-end: none;
+  }
+}
+
+/* Active is the brand. Selection controls turn primary when checked, driven off
+   daisyUI's --input-color, so "on" reads the same across every toggle, checkbox,
+   and radio without a per-control -primary modifier. Rest and hover stay neutral;
+   status colors (success / warning / error) are untouched. */
+.toggle:checked,
+.toggle[aria-checked="true"],
+.checkbox:checked,
+.checkbox[aria-checked="true"],
+.radio:checked,
+.radio[aria-checked="true"],
+.checkbox:focus-visible,
+.radio:focus-visible {
+  --input-color: var(--color-primary);
+}
+.checkbox:checked,
+.checkbox[aria-checked="true"] {
+  color: var(--color-primary-content);
+}
+/* Text fields highlight the same way: a primary ring on focus (daisyUI otherwise
+   jumps to a base-content ring), so focus reads as "this is where you're acting"
+   in the same accent as a checked control. */
+.input:focus,
+.input:focus-within,
+.select:focus,
+.select:focus-within,
+.textarea:focus,
+.textarea:focus-within {
+  --input-color: var(--color-primary);
+}
+
+.btn {
+  transition-property: color, background-color, border-color, box-shadow, scale;
+  transition-duration: 0.15s;
+  transition-timing-function: ease;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .btn:active:not(:disabled) {
+    scale: 0.97;
+  }
+}
+
+.theme-swap {
+  display: inline-grid;
+  place-items: center;
+}
+.theme-swap > .theme-ico-light,
+.theme-swap > .theme-ico-dark {
+  grid-area: 1 / 1;
+  transition:
+    rotate 0.4s cubic-bezier(0.16, 1, 0.3, 1),
+    scale 0.4s cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 0.2s ease;
+}
+[data-theme="lets-haggle"] .theme-swap > .theme-ico-light,
+[data-theme="lets-haggle-dark"] .theme-swap > .theme-ico-dark {
+  rotate: 90deg;
+  scale: 0.4;
+  opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .theme-swap > .theme-ico-light,
+  .theme-swap > .theme-ico-dark {
+    transition: none;
+  }
+  [data-theme="lets-haggle"] .theme-swap > .theme-ico-light,
+  [data-theme="lets-haggle-dark"] .theme-swap > .theme-ico-dark {
+    rotate: none;
+    scale: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
+.modal::backdrop {
+  backdrop-filter: blur(2px);
+}
+
+.ws-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  background: color-mix(in srgb, var(--color-base-100) 72%, transparent);
+  backdrop-filter: blur(3px);
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.25s ease,
+    visibility 0.25s ease;
+}
+.ws-overlay.is-active {
+  opacity: 1;
+  visibility: visible;
+}
+.ws-spinner {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  border: 2px solid color-mix(in srgb, var(--color-primary) 22%, transparent);
+  border-top-color: var(--color-primary);
+  animation: ws-spin 0.7s linear infinite;
+}
+@keyframes ws-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.ws-status {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: color-mix(in srgb, var(--color-base-content) 60%, transparent);
+  text-align: center;
+  padding-inline: 1rem;
+}
+.ws-glyph {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid currentColor;
+}
+.ws-glyph svg {
+  width: 20px;
+  height: 20px;
+  stroke-dasharray: 28;
+  stroke-dashoffset: 28;
+  animation: ws-draw 0.45s ease forwards;
+}
+@keyframes ws-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.ws-overlay.is-done .ws-spinner,
+.ws-overlay.is-error .ws-spinner {
+  display: none;
+}
+.ws-overlay.is-done .ws-glyph-ok {
+  display: flex;
+  color: var(--color-success);
+}
+.ws-overlay.is-done .ws-status {
+  color: var(--color-success);
+}
+.ws-overlay.is-error .ws-glyph-err {
+  display: flex;
+  color: var(--color-error);
+}
+.ws-overlay.is-error .ws-status {
+  color: var(--color-error);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ws-spinner {
+    animation: none;
+  }
+  .ws-glyph svg {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .modal,
+  .modal-box,
+  .modal::backdrop {
+    animation: none !important;
+  }
+}
+
+.drawer-toggle:not(:checked)
+  ~ .drawer-side
+  .cl-organizationPreviewTextContainer,
+.drawer-toggle:not(:checked)
+  ~ .drawer-side
+  .cl-organizationSwitcherTriggerIcon {
+  display: none;
+}
+.drawer-toggle:not(:checked) ~ .drawer-side .cl-organizationSwitcherTrigger {
+  justify-content: center;
+  padding-inline: 0;
+}
+
+/* Collapsed rail: the workspace switcher's menu opens to the side (like the
+   usage flyout) instead of below, since the trigger shrinks to a bare icon.
+   Overrides the anchor custom-properties daisyUI's .dropdown feeds to
+   position-area — same values as .dropdown-right — since that component class
+   can't take an is-drawer-close: variant. */
+.drawer-toggle:not(:checked) ~ .drawer-side #ws-switcher-menu {
+  --anchor-v: span-bottom;
+  --anchor-h: right;
+  margin-left: 1rem;
+}
+
+/* The settings menu sits at the foot of the sidebar, so its popover opens
+   upward instead of below. In the collapsed rail it flips to the side like the
+   usage flyout, with the bottom of the flyout aligned to the trigger (span-top)
+   so it grows upward and never overflows the bottom of the screen. */
+#settings-menu {
+  --anchor-v: top;
+  --anchor-h: span-right;
+}
+.drawer-toggle:not(:checked) ~ .drawer-side #settings-menu {
+  --anchor-v: span-top;
+  --anchor-h: right;
+  margin-bottom: 0;
+  margin-left: 1rem;
+}
+
+/* While a sidebar menu popover is open, suppress the collapsed-rail tooltip on
+   its trigger. Collapsed, both the tooltip and the flyout open to the right, so
+   without this the tip stacks beneath the popover once clicked. */
+.drawer-side:has(#ws-switcher-menu:popover-open)
+  [popovertarget="ws-switcher-menu"]::before,
+.drawer-side:has(#ws-switcher-menu:popover-open)
+  [popovertarget="ws-switcher-menu"]::after,
+.drawer-side:has(#settings-menu:popover-open)
+  [popovertarget="settings-menu"]::before,
+.drawer-side:has(#settings-menu:popover-open)
+  [popovertarget="settings-menu"]::after {
+  display: none !important;
+}
+
+.react-flow .react-flow__controls-button {
+  background-color: var(--color-base-100);
+  border-bottom: 1px solid var(--color-base-300);
+  color: var(--color-base-content);
+}
+.react-flow .react-flow__controls-button:hover {
+  background-color: var(--color-base-200);
+}
+.react-flow .react-flow__controls-button svg {
+  fill: currentColor;
+}
+.react-flow .react-flow__edge-path {
+  stroke: var(--color-base-content);
+  opacity: 0.35;
+}
+.react-flow .react-flow__edge.selected .react-flow__edge-path,
+.react-flow .react-flow__edge:hover .react-flow__edge-path {
+  stroke: var(--color-primary);
+  opacity: 1;
+}
+.react-flow .react-flow__handle {
+  transition: border-color 0.15s ease;
+}
+.react-flow .react-flow__handle:hover {
+  border-color: var(--color-primary);
+}
+.react-flow .react-flow__attribution {
+  background: transparent;
+  font-size: 10px;
+}
+
+@media (width < 48rem) {
+  .table-cards {
+    border: 0;
+    overflow: visible;
+  }
+  .table-cards table,
+  .table-cards tbody,
+  .table-cards tr,
+  .table-cards td {
+    display: block;
+    width: 100%;
+  }
+  .table-cards thead {
+    display: none;
+  }
+  .table-cards tr {
+    border: 1px solid var(--color-base-300);
+    border-radius: var(--radius-box);
+    background-color: var(--color-base-100);
+    padding: 0.25rem 0.875rem;
+    margin-bottom: 0.625rem;
+  }
+  .table-cards tr:last-child {
+    margin-bottom: 0;
+  }
+  .table-cards td {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 1rem;
+    min-width: 0;
+    padding: 0.5rem 0;
+    border: 0;
+    border-bottom: 1px solid
+      color-mix(in srgb, var(--color-base-300) 55%, transparent);
+    white-space: normal;
+  }
+  .table-cards tr > td:last-child {
+    border-bottom: 0;
+  }
+  .table-cards td[data-cell] {
+    justify-content: space-between;
+  }
+  .table-cards td[data-cell]::before {
+    content: attr(data-cell);
+    flex-shrink: 0;
+    font-weight: 500;
+    color: color-mix(in srgb, var(--color-base-content) 50%, transparent);
+  }
+  .table-cards tr:has(> td[colspan]) {
+    border: 0;
+    background: transparent;
+    padding: 0;
+    margin: 0;
+  }
+  .table-cards td[colspan] {
+    display: block;
+    text-align: center;
+    border: 0;
+  }
+}
+
+@keyframes lh-error-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.lh-error-glyph path {
+  stroke-dasharray: 28;
+  stroke-dashoffset: 28;
+  animation: lh-error-draw 0.45s ease forwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .lh-error-glyph path {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+}
+
+/* Toasts — a top-layer popover host so the stack floats above native <dialog>
+   modals (which live in the top layer and beat any z-index). The host is a bottom
+   strip; the React container aligns items bottom-centre on mobile, bottom-right on
+   larger screens. */
+#lh-toast-root {
+  position: fixed;
+  inset: auto 0 0 0;
+  width: auto;
+  max-width: 100vw;
+  max-height: 100dvh;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow: visible;
+  pointer-events: none;
+}
+
+/* Overlays are the one place this otherwise-flat system earns a shadow — a quiet
+   lift so a toast reads as floating, not pasted on. */
+.lh-toast {
+  box-shadow: 0 6px 22px -8px
+    color-mix(in srgb, var(--color-base-content) 22%, transparent);
+}
+
+/* Exit collapses the row height (grid-rows 1fr -> 0fr) so the stack closes the gap
+   smoothly as a toast leaves. */
+.lh-toast-row {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition:
+    grid-template-rows 200ms ease,
+    opacity 160ms ease;
+}
+.lh-toast-row > div {
+  overflow: hidden;
+}
+.lh-toast-row[data-closing] {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+
+@keyframes lh-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.lh-toast[data-state="open"] {
+  animation: lh-toast-in 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lh-toast-row {
+    transition: opacity 120ms ease;
+  }
+  .lh-toast[data-state="open"] {
+    animation: none;
+  }
+}
+
+@keyframes lh-node-preview-in {
+  from {
+    box-shadow: 0 0 0 0 transparent;
+  }
+  to {
+    box-shadow:
+      0 0 0 2px var(--color-success),
+      0 0 22px -6px color-mix(in oklch, var(--color-success) 80%, transparent);
+  }
+}
+.lh-node-preview {
+  box-shadow:
+    0 0 0 2px var(--color-success),
+    0 0 22px -6px color-mix(in oklch, var(--color-success) 80%, transparent);
+  animation: lh-node-preview-in 320ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lh-node-preview {
+    animation: none;
+  }
+}

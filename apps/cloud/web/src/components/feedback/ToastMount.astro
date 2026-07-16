@@ -1,0 +1,15 @@
+---
+// Top-layer host for the toast stack. `popover` puts it above native <dialog>
+// modals (which live in the top layer and beat any z-index); `manual` means it
+// never light-dismisses or steals focus. Styling + positioning live in
+// components.css (`#lh-toast-root`).
+---
+
+<div id="lh-toast-root" popover="manual" transition:persist="lh-toasts"></div>
+
+<script>
+  import { mountToasts } from "@/lib/toast/mount";
+
+  mountToasts();
+  document.addEventListener("astro:after-swap", mountToasts);
+</script>

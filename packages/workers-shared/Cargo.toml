@@ -1,0 +1,29 @@
+[package]
+name = "lets-haggle-workers-shared"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Shared Cloudflare Worker utilities for Lets Haggle."
+keywords = ["cloudflare-workers", "wasm", "auth"]
+categories = ["web-programming"]
+
+[lib]
+crate-type = ["rlib"]
+
+[dependencies]
+worker.workspace = true
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+chrono.workspace = true
+
+async-trait = "0.1.89"
+base64 = { version = "0.22.1" }
+urlencoding = "2.1"
+wasm-bindgen = { workspace = true }
+serde-wasm-bindgen = "0.6"
+
+[lints]
+workspace = true

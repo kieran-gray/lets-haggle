@@ -1,0 +1,74 @@
+---
+interface Props {
+  name: string;
+  props?: Record<string, unknown>;
+  class?: string;
+  /** Island lives in a height-constrained, overflow-hidden parent (e.g. the
+   *  editor). Placeholder fills the parent rather than reserving a viewport. */
+  fill?: boolean;
+  /** Island is a partial section stacked below other content (not the whole
+   *  page). Reserve a small box instead of a full viewport, so the placeholder
+   *  doesn't push the page down or strand the spinner off-screen. */
+  compact?: boolean;
+}
+
+const {
+  name,
+  props = {},
+  class: cls,
+  fill = false,
+  compact = false,
+} = Astro.props;
+const hasPlaceholder = Astro.slots.has("default");
+---
+
+<div data-island={name} data-props={JSON.stringify(props)} class={cls}>
+  {
+    hasPlaceholder ? (
+      <slot />
+    ) : (
+      <div
+        class:list={[
+          "grid place-items-center",
+          fill ? "h-full" : compact ? "min-h-24" : "min-h-64",
+        ]}
+      >
+        <span class="loading loading-spinner loading-lg text-base-content/30" />
+      </div>
+    )
+  }
+</div>
+
+<script>
+  import { bootIslands, unmountSwappedIslands } from "@/lib/island/boot";
+  bootIslands();
+
+  document.addEventListener("astro:before-swap", unmountSwappedIslands);
+
+  document.addEventListener("astro:after-swap", () => {
+    document.querySelectorAll<HTMLElement>("[data-island]").forEach((el) => {
+      el.style.opacity = "0";
+      el.dataset.islandHidden = "1";
+    });
+    bootIslands(document, false);
+  });
+
+  document.addEventListener("astro:page-load", () => {
+    const reduced = window.matchMedia?.(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    document
+      .querySelectorAll<HTMLElement>("[data-island][data-island-hidden]")
+      .forEach((el) => {
+        delete el.dataset.islandHidden;
+        if (reduced) {
+          el.style.opacity = "1";
+        } else {
+          requestAnimationFrame(() => {
+            el.style.transition = "opacity 200ms ease-out";
+            el.style.opacity = "1";
+          });
+        }
+      });
+  });
+</script>

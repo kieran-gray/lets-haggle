@@ -1,0 +1,58 @@
+---
+import HaggleFooter from '@/components/haggle/HaggleFooter.astro';
+import HaggleHeader from '@/components/haggle/HaggleHeader.astro';
+import '@/styles/base.css';
+import '@/styles/haggle-home.css';
+import '@/styles/haggle-about.css';
+
+interface Props {
+	title: string;
+	description: string;
+	image?: string;
+	imageAlt?: string;
+}
+
+const {
+	title,
+	description,
+	image = '/og/default.png',
+	imageAlt = 'Lets Haggle, a flexible way for customers and small businesses to agree a subscription'
+} = Astro.props;
+const canonicalUrl = new URL(Astro.url.pathname, Astro.site ?? Astro.url).href;
+const imageUrl = new URL(image, Astro.site ?? Astro.url).href;
+---
+
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<title>{title}</title>
+		<meta name="description" content={description} />
+		<meta name="theme-color" content="#f7f4ee" />
+		<link rel="icon" href="/favicon.svg" />
+		<link rel="canonical" href={canonicalUrl} />
+
+		<meta property="og:site_name" content="Lets Haggle" />
+		<meta property="og:type" content="website" />
+		<meta property="og:title" content={title} />
+		<meta property="og:description" content={description} />
+		<meta property="og:url" content={canonicalUrl} />
+		<meta property="og:image" content={imageUrl} />
+		<meta property="og:image:width" content="1200" />
+		<meta property="og:image:height" content="630" />
+		<meta property="og:image:alt" content={imageAlt} />
+
+		<meta name="twitter:card" content="summary_large_image" />
+		<meta name="twitter:title" content={title} />
+		<meta name="twitter:description" content={description} />
+		<meta name="twitter:image" content={imageUrl} />
+		<meta name="twitter:image:alt" content={imageAlt} />
+	</head>
+	<body>
+		<a class="skip-link" href="#main">Skip to content</a>
+		<HaggleHeader />
+		<slot />
+		<HaggleFooter />
+	</body>
+</html>

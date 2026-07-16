@@ -1,0 +1,57 @@
+{
+  "$schema": "../../../node_modules/wrangler/config-schema.json",
+  "name": "lets-haggle-cloud-worker-dev",
+  "main": "build/worker/shim.mjs",
+  "compatibility_date": "2026-06-05",
+  "compatibility_flags": ["nodejs_compat"],
+  "build": {
+    "command": "cargo install -q worker-build --version '=0.8.4' && worker-build --release",
+  },
+  "dev": {
+    "ip": "127.0.0.1",
+    "port": 8000,
+  },
+  "workers_dev": false,
+  "services": [
+    {
+      "binding": "AUTH_SERVICE_API",
+      "service": "lets-haggle-auth-service-worker-dev",
+    },
+  ],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "ORGANISATION",
+        "class_name": "Organisation",
+      },
+      {
+        "name": "HAGGLE_SESSION",
+        "class_name": "HaggleSessionDurableObject",
+      },
+    ],
+  },
+  "queues": {
+    "producers": [
+      {
+        "binding": "HAGGLE_NOTIFICATION_QUEUE",
+        "queue": "lets-haggle-notification-queue-dev",
+      },
+      {
+        "binding": "HAGGLE_COMMERCE_QUEUE",
+        "queue": "lets-haggle-commerce-queue-dev",
+      },
+    ],
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["Organisation", "HaggleSessionDurableObject"],
+    },
+  ],
+  "vars": {
+    "ALLOWED_ORIGINS": "http://localhost:4321",
+    "DEFAULT_BATCH_SIZE": "10000",
+    "HAGGLE_GATEWAY_SECRET": "local-demo-gateway-secret",
+    "HAGGLE_MERCHANT_AGREEMENT_KEYS": "[{\"key\":\"local-demo-merchant-agreement-key\",\"organisation_id\":\"org_demo\"}]",
+  },
+}

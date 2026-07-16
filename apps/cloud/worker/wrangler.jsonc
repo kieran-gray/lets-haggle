@@ -1,0 +1,59 @@
+{
+  "$schema": "../../../node_modules/wrangler/config-schema.json",
+  "name": "lets-haggle-cloud-worker",
+  "main": "build/worker/shim.mjs",
+  "compatibility_date": "2026-06-05",
+  "compatibility_flags": ["nodejs_compat"],
+  "build": {
+    "command": "cargo install -q worker-build --version '=0.8.4' && worker-build --release",
+  },
+  "workers_dev": false,
+  "observability": {
+    "logs": {
+      "enabled": true,
+    },
+    "traces": {
+      "enabled": true,
+    },
+  },
+  "services": [
+    {
+      "binding": "AUTH_SERVICE_API",
+      "service": "lets-haggle-auth-service-worker",
+    },
+  ],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "ORGANISATION",
+        "class_name": "Organisation",
+      },
+      {
+        "name": "HAGGLE_SESSION",
+        "class_name": "HaggleSessionDurableObject",
+      },
+    ],
+  },
+  "queues": {
+    "producers": [
+      {
+        "binding": "HAGGLE_NOTIFICATION_QUEUE",
+        "queue": "lets-haggle-notification-queue",
+      },
+      {
+        "binding": "HAGGLE_COMMERCE_QUEUE",
+        "queue": "lets-haggle-commerce-queue",
+      },
+    ],
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["Organisation", "HaggleSessionDurableObject"],
+    },
+  ],
+  "vars": {
+    "ALLOWED_ORIGINS": "https://app.lets-haggle.com",
+    "DEFAULT_BATCH_SIZE": "10000",
+  },
+}

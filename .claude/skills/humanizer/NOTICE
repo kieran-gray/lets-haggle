@@ -1,0 +1,6 @@
+Vendored from https://github.com/blader/humanizer (SKILL.md v2.8.2), MIT License,
+Copyright (c) 2025 Siqi Chen. SKILL.md and LICENSE are unmodified.
+
+The blog-writer skill (../blog-writer/SKILL.md) invokes this skill as its final
+editing pass. See ../../../apps/marketing/web/content-pipeline/README.md for how
+the two fit together in the SearchCrucible blog pipeline.

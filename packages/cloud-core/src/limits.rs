@@ -1,0 +1,6 @@
+pub const MAX_REQUEST_BODY_BYTES: usize = 1024 * 1024;
+
+pub const MAX_REALTIME_SUBSCRIPTIONS: usize = 64;
+pub const MAX_REALTIME_SUBSCRIPTION_ID_BYTES: usize = 128;
+pub const MAX_REALTIME_QUERY_BYTES: usize = 8 * 1024;
+pub const MAX_REALTIME_ATTACHMENT_BYTES: usize = 14 * 1024;

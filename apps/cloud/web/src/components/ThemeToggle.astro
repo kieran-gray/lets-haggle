@@ -1,0 +1,42 @@
+---
+import Icon from "@/components/Icon.astro";
+
+interface Props {
+  class?: string;
+}
+
+const { class: cls = "btn btn-ghost btn-sm btn-square" } = Astro.props;
+---
+
+<button type="button" data-theme-toggle class={cls} aria-label="Toggle theme">
+  <span class="theme-swap">
+    <Icon name="moon" class="theme-ico-dark size-4" />
+    <Icon name="sun" class="theme-ico-light size-4" />
+  </span>
+</button>
+
+<script>
+  interface ThemeWindow extends Window {
+    __lhThemeToggleBound?: boolean;
+  }
+  const w = window as ThemeWindow;
+  if (!w.__lhThemeToggleBound) {
+    w.__lhThemeToggleBound = true;
+    document.addEventListener("click", (e) => {
+      const btn = (e.target as HTMLElement).closest("[data-theme-toggle]");
+      if (!btn) return;
+      const dark =
+        document.documentElement.getAttribute("data-theme") ===
+        "lets-haggle-dark";
+      document.documentElement.setAttribute(
+        "data-theme",
+        dark ? "lets-haggle" : "lets-haggle-dark",
+      );
+      try {
+        localStorage.setItem("lh-theme", dark ? "light" : "dark");
+      } catch {
+        /* ignore */
+      }
+    });
+  }
+</script>

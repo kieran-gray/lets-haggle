@@ -1,0 +1,62 @@
+{
+  "$schema": "../../../node_modules/wrangler/config-schema.json",
+  "name": "lets-haggle-workflows-worker-dev",
+  "main": "build/worker/shim.mjs",
+  "compatibility_date": "2026-06-05",
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "build": {
+    "command": "cargo install -q worker-build --version '=0.8.4' && worker-build --release",
+    "cwd": "../workflows",
+  },
+  "dev": {
+    "ip": "127.0.0.1",
+    "port": 8002,
+  },
+  "workers_dev": false,
+  "secrets": {
+    "required": [
+      "CLERK_SECRET_KEY",
+      "CLOUDFLARE_EMAIL_API_TOKEN",
+      "HAGGLE_CONTACT_ENCRYPTION_SECRET",
+      "STRIPE_SECRET_KEY"
+    ],
+  },
+  "vars": {
+    "CLOUDFLARE_ACCOUNT_ID": "REPLACE_WITH_CLOUDFLARE_ACCOUNT_ID",
+    "HAGGLE_CUSTOMER_URL": "http://localhost:8788",
+    "HAGGLE_EMAIL_FROM": "REPLACE_WITH_ONBOARDED_SENDER",
+    "HAGGLE_OWNER_URL": "http://localhost:4321",
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "ORGANISATION",
+        "class_name": "Organisation",
+        "script_name": "lets-haggle-cloud-worker-dev",
+      },
+      {
+        "name": "HAGGLE_SESSION",
+        "class_name": "HaggleSessionDurableObject",
+        "script_name": "lets-haggle-cloud-worker-dev",
+      },
+    ],
+  },
+  "queues": {
+    "consumers": [
+      {
+        "queue": "lets-haggle-commerce-queue-dev",
+        "max_batch_size": 10,
+        "max_batch_timeout": 5,
+        "max_retries": 3,
+      },
+      {
+        "queue": "lets-haggle-notification-queue-dev",
+        "max_batch_size": 10,
+        "max_batch_timeout": 5,
+        "max_retries": 3,
+      },
+    ],
+  },
+}

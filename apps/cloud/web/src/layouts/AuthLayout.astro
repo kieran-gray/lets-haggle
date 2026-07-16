@@ -1,0 +1,28 @@
+---
+import Layout from "./Layout.astro";
+
+interface Props {
+  title?: string;
+  tagline?: string;
+}
+
+const {
+  title = "Lets Haggle",
+  tagline = "Agree the package. Then pay securely.",
+} = Astro.props;
+---
+
+<Layout title={title} transitions={false}>
+  <main class="bg-base-200 grid min-h-screen place-items-center p-6">
+    <div class="flex w-full max-w-sm flex-col items-center gap-6">
+      <div class="flex items-center gap-3">
+        <img src="/favicon.svg" alt="" width="28" height="28" />
+        <div class="leading-tight">
+          <div class="text-sm font-semibold">Lets Haggle</div>
+          <div class="text-base-content/50 text-xs">{tagline}</div>
+        </div>
+      </div>
+      <slot />
+    </div>
+  </main>
+</Layout>

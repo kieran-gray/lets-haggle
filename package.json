@@ -1,0 +1,51 @@
+{
+  "name": "lets-haggle-monorepo",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Negotiation infrastructure for merchant-owned offers and payment flows.",
+  "author": {
+    "name": "Kieran Gray",
+    "email": "gray.kieran@protonmail.com",
+    "url": "https://github.com/kieran-gray"
+  },
+  "workspaces": [
+    "apps/cloud/widget",
+    "apps/cloud/web",
+    "apps/cloud/worker",
+    "apps/cloud/workflows",
+    "apps/marketing/web",
+    "services/auth-service"
+  ],
+  "scripts": {
+    "dev": "concurrently -n web,worker,auth \"npm run dev:wrangler --workspace=apps/cloud/web\" \"npm run dev --workspace=apps/cloud/worker\" \"npm run dev --workspace=services/auth-service\"",
+    "dev:marketing": "npm run dev --workspace=@lets-haggle/marketing-web",
+    "demo": "npm run dev --workspace=apps/cloud/widget",
+    "build": "npm run build --workspaces --if-present",
+    "build:dev": "npm run build:dev --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "lint": "npm run lint:rust && npm run lint:web",
+    "lint:fix": "npm run lint:rust:fix && npm run lint:web:fix",
+    "lint:rust": "cargo clippy --workspace --target wasm32-unknown-unknown -- -D warnings",
+    "lint:rust:fix": "cargo clippy --workspace --target wasm32-unknown-unknown --fix --allow-dirty -- -D warnings",
+    "lint:web": "npm run lint:check --workspace=apps/cloud/web",
+    "lint:web:fix": "npm run lint --workspace=apps/cloud/web",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "format": "npm run format:rust && npm run format:web",
+    "format:check": "npm run format:rust:check && npm run format:web:check",
+    "format:rust": "bash apps/cloud/scripts/rust-fmt.sh",
+    "format:rust:check": "bash apps/cloud/scripts/rust-fmt.sh --check",
+    "format:web": "npm run format --workspace=apps/cloud/web",
+    "format:web:check": "npm run format:check --workspace=apps/cloud/web",
+    "check": "npm run lint && npm run format:check && npm run typecheck",
+    "clean": "npm run clean --workspaces --if-present && cargo clean",
+    "migrate": "npm run migrate --workspaces --if-present"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2",
+    "wrangler": "^4.45.1"
+  },
+  "engines": {
+    "node": ">=20.0.0",
+    "npm": ">=10.0.0"
+  }
+}
