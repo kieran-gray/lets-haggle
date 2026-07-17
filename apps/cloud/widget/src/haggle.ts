@@ -190,9 +190,12 @@ function exactOrigin(request: Request): string | null {
   if (!value || value === "null") return null;
   try {
     const parsed = new URL(value);
+    const loopback =
+      parsed.protocol === "http:" &&
+      ["localhost", "127.0.0.1", "[::1]"].includes(parsed.hostname);
     if (
       parsed.origin !== value ||
-      parsed.protocol !== "https:" ||
+      (parsed.protocol !== "https:" && !loopback) ||
       parsed.username ||
       parsed.password ||
       parsed.search ||

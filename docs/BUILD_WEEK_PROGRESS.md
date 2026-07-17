@@ -245,12 +245,26 @@ focal commercial decision.
 The control plane now has a dedicated Session Durable Object with event replay,
 turn ownership, complete proposal snapshots, exact-version acceptance, command
 idempotency, expiry alarms, role-safe realtime snapshots, and persisted effect
-checkpoints. The customer entry binds grants to exact origins and keeps participant
+ledger entries. The customer entry binds grants to exact origins and keeps participant
 credentials in memory. The owner uses a real projected inbox and Clerk-protected
 session room. Initial session effects queue both the customer return email and the
 owner alert; provider results return as internal Session commands. Customer return
 links require an explicit confirmation POST before the secret is consumed and the
 participant token version rotates.
+
+Post-review hardening on 2026-07-17 made stored absolute deadlines authoritative
+inside participant commands, moved local expiry ahead of alarm-driven external
+work, and replaced the Session-wide effect checkpoint with independently retryable
+persisted effects matching the Organisation process-manager pattern. Internal
+Stripe integration resolution now reads the current StripeConnection aggregate;
+dashboard lists remain projection-backed.
+
+The same pass reorganized the complete HaggleSession slice around the established
+Organisation layout. Domain aggregate state, commands, events, and errors,
+application command processing, read-model mapping, HTTP routes, WebSockets,
+setup, infrastructure, and process management now have explicit modules. The
+Durable Object is a thin lifecycle coordinator. No schema migration or
+backwards-compatibility path was added.
 
 Bootstrap grant identities are deterministic, so concurrent use routes to one
 SessionRequest aggregate. Retries with fresh encryption nonces are idempotent only
@@ -512,3 +526,23 @@ boundary.
 No deployment or remote-resource command has been run. Active Wrangler configs
 remain intentionally non-deployable until Lets Haggle KV, Turnstile, Clerk, domain,
 and secret values replace the explicit placeholders.
+
+## Full local judge environment
+
+Status: design complete, implementation pending
+
+The existing `npm run demo` is a reliable customer-only rehearsal, but its
+in-memory Session, automatic owner reply, floating launcher, and static Checkout
+stand-in do not demonstrate the owner product or production transport. The
+replacement is specified in `docs/LOCAL_DEMO_PLAN.md`.
+
+The approved direction keeps the real Astro owner desk, control plane,
+event-sourced Durable Objects, role-safe projections, WebSockets, effects, and
+queues. A local composition replaces only Clerk, Turnstile, Nango, Stripe, and
+email at their external boundaries. It adds a Northline Studio pricing page with
+an inline `Haggle with me` action, a manual two-party judge path, a command-driven
+seed, a local inbox, a Checkout request mirror, and separate first-run and
+recovery scenarios.
+
+No code, schema, migration, deployment, or remote-resource change is recorded for
+this slice yet.

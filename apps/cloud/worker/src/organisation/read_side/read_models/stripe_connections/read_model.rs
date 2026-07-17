@@ -4,7 +4,10 @@ use lets_haggle_cloud_core::{StripeConnectionState, StripeEnvironment};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::organisation::read_side::read_models::stripe_catalogs::StripeCatalogSummary;
+use crate::organisation::{
+    read_side::read_models::stripe_catalogs::StripeCatalogSummary,
+    write_side::domain::stripe_connection::StripeConnection,
+};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct StripeConnectionReadModel {
@@ -53,6 +56,21 @@ impl From<StripeConnectionReadModel> for StripeConnectionIntegrationReadModel {
             nango_connection_id: model.nango_connection_id,
             stripe_account_id: model.stripe_account_id,
             display_name: model.display_name,
+        }
+    }
+}
+
+impl From<&StripeConnection> for StripeConnectionIntegrationReadModel {
+    fn from(aggregate: &StripeConnection) -> Self {
+        Self {
+            stripe_connection_id: aggregate.stripe_connection_id(),
+            organisation_id: aggregate.organisation_id().to_string(),
+            environment: aggregate.environment(),
+            state: aggregate.state(),
+            provider_config_key: aggregate.provider_config_key().map(str::to_string),
+            nango_connection_id: aggregate.nango_connection_id().map(str::to_string),
+            stripe_account_id: aggregate.stripe_account_id().map(str::to_string),
+            display_name: aggregate.display_name().map(str::to_string),
         }
     }
 }

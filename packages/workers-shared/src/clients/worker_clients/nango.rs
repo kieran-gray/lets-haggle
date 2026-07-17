@@ -67,26 +67,41 @@ impl NangoError {
 
 pub struct WorkerNangoClient {
     secret_key: String,
+    api_base_url: String,
 }
 
 impl WorkerNangoClient {
     pub fn new(secret_key: String) -> Self {
-        Self { secret_key }
+        Self::with_base_url(secret_key, "https://api.nango.dev".to_string())
+    }
+
+    pub fn with_base_url(secret_key: String, api_base_url: String) -> Self {
+        Self {
+            secret_key,
+            api_base_url: api_base_url.trim_end_matches('/').to_string(),
+        }
     }
 
     pub async fn create_connect_session(
         &self,
         request: &NangoConnectSessionRequest,
     ) -> Result<NangoSession, NangoError> {
-        self.post_session(NANGO_CONNECT_SESSIONS_URL, request).await
+        self.post_session(
+            &self.endpoint(NANGO_CONNECT_SESSIONS_URL, "/connect/sessions"),
+            request,
+        )
+        .await
     }
 
     pub async fn create_reconnect_session(
         &self,
         request: &NangoReconnectSessionRequest,
     ) -> Result<NangoSession, NangoError> {
-        self.post_session(NANGO_RECONNECT_SESSIONS_URL, request)
-            .await
+        self.post_session(
+            &self.endpoint(NANGO_RECONNECT_SESSIONS_URL, "/connect/sessions/reconnect"),
+            request,
+        )
+        .await
     }
 
     pub async fn proxy_get<T: DeserializeOwned>(
@@ -105,7 +120,11 @@ impl WorkerNangoClient {
         let mut init = RequestInit::new();
         init.with_method(Method::Get).with_headers(headers);
         let request = Request::new_with_init(
-            &format!("{NANGO_PROXY_BASE_URL}/{}", path.trim_start_matches('/')),
+            &format!(
+                "{}/{}",
+                self.endpoint(NANGO_PROXY_BASE_URL, "/proxy"),
+                path.trim_start_matches('/')
+            ),
             &init,
         )
         .map_err(|error| NangoError::RequestFailed(error.to_string()))?;
@@ -138,7 +157,11 @@ impl WorkerNangoClient {
             .with_headers(headers)
             .with_body(Some(form_body(params).into()));
         let request = Request::new_with_init(
-            &format!("{NANGO_PROXY_BASE_URL}/{}", path.trim_start_matches('/')),
+            &format!(
+                "{}/{}",
+                self.endpoint(NANGO_PROXY_BASE_URL, "/proxy"),
+                path.trim_start_matches('/')
+            ),
             &init,
         )
         .map_err(|error| NangoError::RequestFailed(error.to_string()))?;
@@ -177,6 +200,14 @@ impl WorkerNangoClient {
             .set("Authorization", &format!("Bearer {}", self.secret_key))
             .map_err(|error| NangoError::RequestFailed(error.to_string()))?;
         Ok(headers)
+    }
+
+    fn endpoint(&self, production: &str, path: &str) -> String {
+        if self.api_base_url == "https://api.nango.dev" {
+            production.to_string()
+        } else {
+            format!("{}{}", self.api_base_url, path)
+        }
     }
 
     async fn send_json<T: DeserializeOwned>(request: Request) -> Result<T, NangoError> {

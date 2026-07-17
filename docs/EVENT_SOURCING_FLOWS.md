@@ -663,8 +663,10 @@ or rereads a mutable Offer.
 Before creation it checks that the internal connection is active and still maps to
 the frozen verified account, then validates the currency, billing cadence, Product
 references, and quote deadline. It does not renegotiate or silently change an
-agreement. A terminal integration problem sends `RecordCheckoutAttention`; a
-transient failure retries the queue message.
+agreement. The internal resolution loads the current StripeConnection aggregate
+from the Organisation DO, not the eventually consistent dashboard projection. A
+terminal integration problem sends `RecordCheckoutAttention`; a transient failure
+retries the queue message.
 
 ```text
 RecordCheckoutPrepared

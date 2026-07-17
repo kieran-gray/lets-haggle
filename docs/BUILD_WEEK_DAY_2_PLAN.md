@@ -146,9 +146,11 @@ dialog that owns:
 - safe retry after a closed popup, authorization problem, or import problem
 - the `Account -> Catalog -> First offer` handoff
 
-The same path is used for a prepared sandbox demonstration and the production
-product. Only the selected Stripe environment and merchant data differ. There is
-no seeded UI branch or demo-only bypass.
+The same product screens and domain path are used for demonstrations and
+production. The secretless local judge environment replaces Clerk, Turnstile,
+Nango, Stripe, and email only at their external boundaries. It does not add a
+browser-enabled auth bypass or a second seeded owner UI. The complete local
+composition is defined in `docs/LOCAL_DEMO_PLAN.md`.
 
 Completion is historical. Once an organisation has imported a usable catalog,
 later disconnects or authorization problems do not lock the owner out of existing

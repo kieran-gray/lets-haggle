@@ -26,6 +26,10 @@ pub struct StripeConnection {
 }
 
 impl StripeConnection {
+    pub fn stripe_connection_id(&self) -> Uuid {
+        self.stripe_connection_id
+    }
+
     pub fn organisation_id(&self) -> &str {
         &self.organisation_id
     }
@@ -48,6 +52,10 @@ impl StripeConnection {
 
     pub fn stripe_account_id(&self) -> Option<&str> {
         self.stripe_account_id.as_deref()
+    }
+
+    pub fn display_name(&self) -> Option<&str> {
+        self.display_name.as_deref()
     }
 
     fn from_initiated(event: &StripeConnectionInitiated) -> Self {

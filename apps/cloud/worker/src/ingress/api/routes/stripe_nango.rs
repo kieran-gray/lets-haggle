@@ -200,7 +200,10 @@ pub async fn handle_nango_session(
             request.environment.as_str().to_string(),
         ),
     ]);
-    let nango = WorkerNangoClient::new(ctx.data.config.nango.secret_key.clone());
+    let nango = WorkerNangoClient::with_base_url(
+        ctx.data.config.nango.secret_key.clone(),
+        ctx.data.config.nango.api_base_url.clone(),
+    );
     let session = match nango
         .create_connect_session(&NangoConnectSessionRequest {
             tags,
@@ -300,7 +303,10 @@ pub async fn handle_nango_reconnect(
             ApiError::ValidationError("Stripe authorization integration is missing".into()),
         );
     };
-    let nango = WorkerNangoClient::new(ctx.data.config.nango.secret_key.clone());
+    let nango = WorkerNangoClient::with_base_url(
+        ctx.data.config.nango.secret_key.clone(),
+        ctx.data.config.nango.api_base_url.clone(),
+    );
     let session = match nango
         .create_reconnect_session(&NangoReconnectSessionRequest {
             connection_id: nango_connection_id,
@@ -458,7 +464,10 @@ pub async fn handle_nango_webhook(
         return Response::ok("ignored");
     }
 
-    let nango = WorkerNangoClient::new(ctx.data.config.nango.secret_key.clone());
+    let nango = WorkerNangoClient::with_base_url(
+        ctx.data.config.nango.secret_key.clone(),
+        ctx.data.config.nango.api_base_url.clone(),
+    );
     let account_value: serde_json::Value = match nango
         .proxy_get(
             &webhook_context.provider_config_key,

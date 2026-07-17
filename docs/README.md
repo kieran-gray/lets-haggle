@@ -95,8 +95,8 @@ surface and rename what remains. See [BOOTSTRAP_PLAN.md](BOOTSTRAP_PLAN.md).
   its command, event, projection, effect, and integration-result command.
 - [SESSION_PROTOCOL.md](SESSION_PROTOCOL.md) defines turns, proposals,
   acceptance, concurrency, and the Durable Object state machine.
-- [STRIPE_INTEGRATION.md](STRIPE_INTEGRATION.md) covers Connect, catalog import,
-  custom Checkout, webhooks, and entitlement delivery.
+- [STRIPE_INTEGRATION.md](STRIPE_INTEGRATION.md) covers Stripe App OAuth, catalog
+  import, custom Checkout, and merchant-owned payment handoff.
 - [SECURITY_AND_ABUSE.md](SECURITY_AND_ABUSE.md) covers the embed handshake,
   identity, authorization, rate limits, privacy, and threat model.
 - [PRODUCT_EXPERIENCE.md](PRODUCT_EXPERIENCE.md) covers how customers may feel,
@@ -108,6 +108,9 @@ surface and rename what remains. See [BOOTSTRAP_PLAN.md](BOOTSTRAP_PLAN.md).
   unusual-case checklist.
 - [MVP_PLAN.md](MVP_PLAN.md) defines the hackathon vertical slice, build order,
   demo bar, and go or no-go gates.
+- [LOCAL_DEMO_PLAN.md](LOCAL_DEMO_PLAN.md) defines the secretless local judge
+  journey, merchant storefront, external simulators, seed, and parity with the
+  live product.
 - [BOOTSTRAP_PLAN.md](BOOTSTRAP_PLAN.md) maps SearchCrucible source packages to
   their Lets Haggle roles and defines the copy-and-carve order.
 

@@ -122,7 +122,8 @@ async fn synchronize(
     config: &NangoConfig,
     job: &StripeCatalogSyncJob,
 ) -> Result<StripeCatalogSyncResult, CatalogSyncError> {
-    let client = WorkerNangoClient::new(config.secret_key.clone());
+    let client =
+        WorkerNangoClient::with_base_url(config.secret_key.clone(), config.api_base_url.clone());
     let account: StripeAccount = client
         .proxy_get(
             &job.provider_config_key,

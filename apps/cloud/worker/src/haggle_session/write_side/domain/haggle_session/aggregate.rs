@@ -1,206 +1,21 @@
-use std::{collections::BTreeSet, error::Error, fmt};
+use std::collections::BTreeSet;
 
+use chrono::DateTime;
 use lets_haggle_cloud_core::{
-    Agreement, CheckoutHandoff, CheckoutStatus, CustomerHaggleView, EditableItemConstraint,
-    HaggleLifecycle, MerchantAgreementItem, MerchantAgreementView, NotificationDeliveryStatus,
-    OfferCheckoutMode, OwnerHaggleView, ParticipantRole, Proposal, ProposalInput, ProposalItem,
-    SessionAllowedActions, SessionInitialization, agreement_id, haggle_session_aggregate_id,
+    Agreement, CheckoutHandoff, CheckoutStatus, HaggleLifecycle, NotificationDeliveryStatus,
+    OfferCheckoutMode, ParticipantRole, Proposal, ProposalItem, SessionInitialization,
+    agreement_id, haggle_session_aggregate_id,
 };
-use lets_haggle_event_sourcing_rs::{Aggregate, Event};
+use lets_haggle_event_sourcing_rs::Aggregate;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
-#[derive(Debug)]
-pub enum HaggleSessionError {
-    AlreadyExists,
-    NotFound,
-    Forbidden,
-    IdentityMismatch,
-    VersionConflict,
-    ProposalConflict,
-    SessionClosed,
-    InvalidProposal(String),
-    InvalidResumeSecret,
-}
-
-impl fmt::Display for HaggleSessionError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::AlreadyExists => write!(formatter, "Haggle session already exists"),
-            Self::NotFound => write!(formatter, "Haggle session not found"),
-            Self::Forbidden => write!(formatter, "This participant cannot take that action"),
-            Self::IdentityMismatch => write!(formatter, "Haggle session identity does not match"),
-            Self::VersionConflict => write!(formatter, "The haggle changed. Reload and try again"),
-            Self::ProposalConflict => {
-                write!(formatter, "The proposal changed. Reload and try again")
-            }
-            Self::SessionClosed => write!(formatter, "This haggle is closed"),
-            Self::InvalidProposal(message) => write!(formatter, "{message}"),
-            Self::InvalidResumeSecret => {
-                write!(formatter, "This resume link is no longer available")
-            }
-        }
-    }
-}
-
-impl Error for HaggleSessionError {}
-
-#[derive(Debug, Clone)]
-pub enum HaggleSessionDomainCommand {
-    Initialize(Box<SessionInitialization>),
-    Counter {
-        aggregate_id: Uuid,
-        actor: ParticipantRole,
-        command_id: String,
-        expected_session_version: u64,
-        based_on_proposal_version: u64,
-        proposal: ProposalInput,
-        occurred_at: String,
-    },
-    Accept {
-        aggregate_id: Uuid,
-        actor: ParticipantRole,
-        command_id: String,
-        expected_session_version: u64,
-        proposal_version: u64,
-        terms_hash: String,
-        occurred_at: String,
-    },
-    Decline {
-        aggregate_id: Uuid,
-        actor: ParticipantRole,
-        command_id: String,
-        expected_session_version: u64,
-        occurred_at: String,
-    },
-    ResumeCustomer {
-        aggregate_id: Uuid,
-        command_id: String,
-        resume_secret_hash: String,
-        next_token_version: u64,
-        occurred_at: String,
-    },
-    RecordNotification {
-        aggregate_id: Uuid,
-        command_id: String,
-        message_id: String,
-        notification_kind: String,
-        accepted: bool,
-        reason_code: Option<String>,
-        occurred_at: String,
-    },
-    RecordCheckoutPrepared {
-        aggregate_id: Uuid,
-        command_id: String,
-        agreement_version: u64,
-        attempt: u32,
-        connected_account_id: String,
-        stripe_checkout_session_id: String,
-        checkout_url: String,
-        idempotency_key: String,
-        occurred_at: String,
-    },
-    RecordCheckoutAttention {
-        aggregate_id: Uuid,
-        command_id: String,
-        agreement_version: u64,
-        attempt: u32,
-        reason_code: String,
-        occurred_at: String,
-    },
-    Expire {
-        aggregate_id: Uuid,
-        occurred_at: String,
-    },
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(tag = "type", content = "data")]
-pub enum HaggleSessionEventKind {
-    Initialized,
-    CounterProposed {
-        proposal: Proposal,
-    },
-    ProposalAccepted {
-        agreement: Agreement,
-    },
-    Declined {
-        by: ParticipantRole,
-    },
-    CustomerResumed {
-        token_version: u64,
-    },
-    NotificationDeliveryRecorded {
-        message_id: String,
-        notification_kind: String,
-        accepted: bool,
-        reason_code: Option<String>,
-    },
-    CheckoutPrepared {
-        stripe_checkout_session_id: String,
-        attempt: u32,
-    },
-    CheckoutAttentionRequired {
-        reason_code: String,
-        attempt: u32,
-    },
-    Expired,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct HaggleSessionSnapshot {
-    pub aggregate_id: Uuid,
-    pub initialization: SessionInitialization,
-    pub session_version: u64,
-    pub lifecycle: HaggleLifecycle,
-    pub turn: Option<ParticipantRole>,
-    pub current_proposal: Proposal,
-    pub proposal_ledger: Vec<Proposal>,
-    pub agreement: Option<Agreement>,
-    pub checkout: Option<CheckoutHandoff>,
-    pub checkout_attempt: u32,
-    pub checkout_connected_account_id: Option<String>,
-    pub stripe_checkout_session_id: Option<String>,
-    pub checkout_idempotency_key: Option<String>,
-    pub customer_notification_status: NotificationDeliveryStatus,
-    pub owner_notification_status: NotificationDeliveryStatus,
-    pub customer_token_version: u64,
-    pub resume_secret_hash: Option<String>,
-    pub processed_command_ids: Vec<String>,
-    pub last_activity_at: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct HaggleSessionEvent {
-    pub aggregate_id: Uuid,
-    pub kind: HaggleSessionEventKind,
-    pub snapshot: HaggleSessionSnapshot,
-}
-
-impl Event for HaggleSessionEvent {
-    fn event_type(&self) -> &str {
-        match self.kind {
-            HaggleSessionEventKind::Initialized => "HaggleSessionInitialized",
-            HaggleSessionEventKind::CounterProposed { .. } => "HaggleCounterProposed",
-            HaggleSessionEventKind::ProposalAccepted { .. } => "HaggleProposalAccepted",
-            HaggleSessionEventKind::Declined { .. } => "HaggleSessionDeclined",
-            HaggleSessionEventKind::CustomerResumed { .. } => "HaggleCustomerResumed",
-            HaggleSessionEventKind::NotificationDeliveryRecorded { .. } => {
-                "HaggleNotificationDeliveryRecorded"
-            }
-            HaggleSessionEventKind::CheckoutPrepared { .. } => "HaggleCheckoutPrepared",
-            HaggleSessionEventKind::CheckoutAttentionRequired { .. } => {
-                "HaggleCheckoutAttentionRequired"
-            }
-            HaggleSessionEventKind::Expired => "HaggleSessionExpired",
-        }
-    }
-
-    fn aggregate_id(&self) -> String {
-        self.aggregate_id.to_string()
-    }
-}
+use super::{
+    commands::HaggleSessionDomainCommand,
+    events::{HaggleSessionEvent, HaggleSessionEventKind, HaggleSessionSnapshot},
+    exceptions::HaggleSessionError,
+};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct HaggleSession {
@@ -242,142 +57,7 @@ impl HaggleSession {
         &self.current_proposal
     }
 
-    pub fn merchant_agreement_view(
-        &self,
-        requested_agreement_id: &str,
-    ) -> Result<MerchantAgreementView, HaggleSessionError> {
-        let agreement = self
-            .agreement
-            .as_ref()
-            .ok_or(HaggleSessionError::NotFound)?;
-        if agreement.agreement_id != requested_agreement_id {
-            return Err(HaggleSessionError::NotFound);
-        }
-        let items = agreement
-            .proposal
-            .items
-            .iter()
-            .map(|item| {
-                let catalog = self
-                    .initialization
-                    .private_offer_configuration
-                    .catalog_snapshot
-                    .iter()
-                    .find(|catalog| catalog.item_id == item.item_id)
-                    .ok_or(HaggleSessionError::NotFound)?;
-                let line_total = item
-                    .unit_amount
-                    .checked_mul(i64::from(item.quantity))
-                    .ok_or_else(|| {
-                        HaggleSessionError::InvalidProposal(
-                            "Agreement total is outside the supported range".to_string(),
-                        )
-                    })?;
-                Ok(MerchantAgreementItem {
-                    item_id: item.item_id.clone(),
-                    stripe_product_id: catalog.stripe_product_id.clone(),
-                    name: item.name.clone(),
-                    description: item.description.clone(),
-                    quantity: item.quantity,
-                    unit_amount: item.unit_amount,
-                    line_total,
-                })
-            })
-            .collect::<Result<Vec<_>, HaggleSessionError>>()?;
-        let checkout = &self.initialization.private_offer_configuration.checkout;
-        Ok(MerchantAgreementView {
-            agreement_id: agreement.agreement_id.clone(),
-            agreement_version: agreement.agreement_version,
-            organisation_id: self.initialization.organisation_id.clone(),
-            offer_id: self.initialization.offer_id.clone(),
-            session_id: self.initialization.session_id.clone(),
-            accepted_at: agreement.accepted_at.clone(),
-            expires_at: self.initialization.expires_at.clone(),
-            currency: agreement.proposal.currency.clone(),
-            billing_mode: agreement.proposal.billing_mode,
-            billing_interval: agreement.proposal.billing_interval,
-            items,
-            total: agreement.proposal.total,
-            terms_version: agreement.proposal.terms_version.clone(),
-            terms_hash: agreement.terms_hash.clone(),
-            checkout_mode: checkout.mode,
-            stripe_connected_account_id: checkout.stripe_connected_account_id.clone(),
-        })
-    }
-
-    pub fn customer_view(&self) -> CustomerHaggleView {
-        CustomerHaggleView {
-            session_id: self.initialization.session_id.clone(),
-            session_version: self.session_version,
-            merchant_display_name: self
-                .initialization
-                .public_offer
-                .merchant_display_name
-                .clone(),
-            offer_name: self.initialization.public_offer.name.clone(),
-            customer_contact_display: self.initialization.customer_contact_display.clone(),
-            contact_address_status: "unverified".to_string(),
-            lifecycle: self.lifecycle,
-            turn: self.turn,
-            current_proposal: self.current_proposal().clone(),
-            offer_items: self.initialization.public_offer.items.clone(),
-            proposal_ledger: self.proposal_ledger.clone(),
-            editable_constraints: self
-                .initialization
-                .public_offer
-                .items
-                .iter()
-                .map(|item| EditableItemConstraint {
-                    item_id: item.item_id.clone(),
-                    customer_can_remove: item.customer_can_remove,
-                    customer_can_change_quantity: item.customer_can_change_quantity,
-                    customer_can_suggest_unit_amount: item.customer_can_suggest_unit_amount,
-                })
-                .collect(),
-            allowed_actions: self.allowed_actions(ParticipantRole::Customer),
-            agreement: self.agreement.clone(),
-            checkout: self.checkout.clone(),
-            customer_notification_status: self.customer_notification_status,
-            resume_link_available_at: self.initialization.customer_resume_expires_at.clone(),
-            session_deadline: self.initialization.expires_at.clone(),
-            response_expectation_hours: self.initialization.public_offer.response_expectation_hours,
-        }
-    }
-
-    pub fn owner_view(&self) -> OwnerHaggleView {
-        OwnerHaggleView {
-            session_id: self.initialization.session_id.clone(),
-            session_version: self.session_version,
-            organisation_id: self.initialization.organisation_id.clone(),
-            offer_id: self.initialization.offer_id.clone(),
-            offer_name: self.initialization.public_offer.name.clone(),
-            customer_contact_display: self.initialization.customer_contact_display.clone(),
-            contact_address_status: "unverified".to_string(),
-            lifecycle: self.lifecycle,
-            turn: self.turn,
-            current_proposal: self.current_proposal().clone(),
-            offer_items: self.initialization.public_offer.items.clone(),
-            proposal_ledger: self.proposal_ledger.clone(),
-            allowed_actions: self.allowed_actions(ParticipantRole::Owner),
-            agreement: self.agreement.clone(),
-            checkout: self.checkout.clone(),
-            owner_notification_status: self.owner_notification_status,
-            session_deadline: self.initialization.expires_at.clone(),
-            response_expectation_hours: self.initialization.public_offer.response_expectation_hours,
-        }
-    }
-
-    fn allowed_actions(&self, role: ParticipantRole) -> SessionAllowedActions {
-        let active_turn = self.lifecycle == HaggleLifecycle::Active && self.turn == Some(role);
-        SessionAllowedActions {
-            make_counterproposal: active_turn,
-            accept_proposal: active_turn && self.current_proposal().proposer != role,
-            decline: self.lifecycle == HaggleLifecycle::Active,
-            close: self.lifecycle != HaggleLifecycle::Active,
-        }
-    }
-
-    fn snapshot(&self) -> HaggleSessionSnapshot {
+    pub(crate) fn snapshot(&self) -> HaggleSessionSnapshot {
         HaggleSessionSnapshot {
             aggregate_id: self.aggregate_id,
             initialization: self.initialization.clone(),
@@ -435,6 +115,14 @@ impl HaggleSession {
 
     fn ensure_open(&self) -> Result<(), HaggleSessionError> {
         if self.lifecycle != HaggleLifecycle::Active {
+            return Err(HaggleSessionError::SessionClosed);
+        }
+        Ok(())
+    }
+
+    fn ensure_open_at(&self, occurred_at: &str) -> Result<(), HaggleSessionError> {
+        self.ensure_open()?;
+        if timestamp_at_or_after(occurred_at, &self.initialization.expires_at)? {
             return Err(HaggleSessionError::SessionClosed);
         }
         Ok(())
@@ -556,7 +244,7 @@ impl Aggregate for HaggleSession {
                 if session.is_processed(&command_id) {
                     return Ok(Vec::new());
                 }
-                session.ensure_open()?;
+                session.ensure_open_at(&occurred_at)?;
                 session.ensure_version(expected_session_version)?;
                 if session.turn != Some(actor) {
                     return Err(HaggleSessionError::Forbidden);
@@ -613,7 +301,7 @@ impl Aggregate for HaggleSession {
                 if session.is_processed(&command_id) {
                     return Ok(Vec::new());
                 }
-                session.ensure_open()?;
+                session.ensure_open_at(&occurred_at)?;
                 session.ensure_version(expected_session_version)?;
                 if session.turn != Some(actor) || session.current_proposal().proposer == actor {
                     return Err(HaggleSessionError::Forbidden);
@@ -699,7 +387,7 @@ impl Aggregate for HaggleSession {
                 if session.is_processed(&command_id) {
                     return Ok(Vec::new());
                 }
-                session.ensure_open()?;
+                session.ensure_open_at(&occurred_at)?;
                 session.ensure_version(expected_session_version)?;
                 session.session_version += 1;
                 session.lifecycle = HaggleLifecycle::Declined;
@@ -722,7 +410,10 @@ impl Aggregate for HaggleSession {
                 if session.resume_secret_hash.as_deref() != Some(resume_secret_hash.as_str())
                     || next_token_version <= session.customer_token_version
                     || session.lifecycle != HaggleLifecycle::Active
-                    || occurred_at > session.initialization.customer_resume_expires_at
+                    || timestamp_at_or_after(
+                        &occurred_at,
+                        &session.initialization.customer_resume_expires_at,
+                    )?
                 {
                     return Err(HaggleSessionError::InvalidResumeSecret);
                 }
@@ -809,7 +500,7 @@ impl Aggregate for HaggleSession {
                     || session.checkout_connected_account_id.as_deref()
                         != Some(connected_account_id.as_str())
                     || session.checkout_idempotency_key.as_deref() != Some(idempotency_key.as_str())
-                    || !checkout_url.starts_with("https://")
+                    || !is_checkout_return_url(&checkout_url)
                     || stripe_checkout_session_id.is_empty()
                 {
                     return Err(HaggleSessionError::ProposalConflict);
@@ -881,7 +572,7 @@ impl Aggregate for HaggleSession {
                 if session.lifecycle != HaggleLifecycle::Active {
                     return Ok(Vec::new());
                 }
-                if occurred_at < session.initialization.expires_at {
+                if !timestamp_at_or_after(&occurred_at, &session.initialization.expires_at)? {
                     return Ok(Vec::new());
                 }
                 session.session_version += 1;
@@ -1009,11 +700,11 @@ fn checkout_configuration_ready(session: &HaggleSession) -> bool {
         && checkout
             .success_url
             .as_deref()
-            .is_some_and(|value| value.starts_with("https://"))
+            .is_some_and(is_checkout_return_url)
         && checkout
             .cancel_url
             .as_deref()
-            .is_some_and(|value| value.starts_with("https://"))
+            .is_some_and(is_checkout_return_url)
         && session.current_proposal.items.iter().all(|proposal_item| {
             configuration
                 .catalog_snapshot
@@ -1021,6 +712,22 @@ fn checkout_configuration_ready(session: &HaggleSession) -> bool {
                 .find(|catalog_item| catalog_item.item_id == proposal_item.item_id)
                 .and_then(|catalog_item| catalog_item.stripe_product_id.as_deref())
                 .is_some_and(|value| value.starts_with("prod_"))
+        })
+}
+
+fn is_checkout_return_url(value: &str) -> bool {
+    if value.len() > 500 || value.bytes().any(|byte| byte.is_ascii_whitespace()) {
+        return false;
+    }
+    if value.starts_with("https://") {
+        return true;
+    }
+    ["http://localhost", "http://127.0.0.1", "http://[::1]"]
+        .iter()
+        .any(|prefix| {
+            value.strip_prefix(prefix).is_some_and(|rest| {
+                rest.is_empty() || rest.starts_with(':') || rest.starts_with('/')
+            })
         })
 }
 
@@ -1104,294 +811,16 @@ fn invalid<T>(message: &str) -> Result<T, HaggleSessionError> {
     Err(HaggleSessionError::InvalidProposal(message.to_string()))
 }
 
-#[cfg(test)]
-mod tests {
-    use lets_haggle_cloud_core::{
-        BillingInterval, BillingMode, OfferCatalogItemSnapshot, OfferCheckoutConfiguration,
-        OfferCheckoutMode, OfferConfiguration, OfferItemPolicy, OfferTheme, ProposalItemInput,
-        PublicOfferItem, PublicOfferView,
-    };
-    use lets_haggle_event_sourcing_rs::apply_events;
-
-    use super::*;
-
-    fn initialization() -> SessionInitialization {
-        let theme = OfferTheme {
-            primary: "#315f73".into(),
-            surface: "#fbf8f1".into(),
-            text: "#24231f".into(),
-            muted: "#666158".into(),
-            border: "#d9d0c1".into(),
-        };
-        let catalog_snapshot = vec![
-            OfferCatalogItemSnapshot {
-                item_id: "seats".into(),
-                stripe_catalog_price_id: None,
-                stripe_product_id: None,
-                stripe_price_id: None,
-                name: "Team seats".into(),
-                description: None,
-                unit_amount: 1_000,
-                quantity: 10,
-                required: true,
-            },
-            OfferCatalogItemSnapshot {
-                item_id: "support".into(),
-                stripe_catalog_price_id: None,
-                stripe_product_id: None,
-                stripe_price_id: None,
-                name: "Priority support".into(),
-                description: None,
-                unit_amount: 2_000,
-                quantity: 1,
-                required: false,
-            },
-        ];
-        let policy = vec![
-            OfferItemPolicy {
-                item_id: "seats".into(),
-                customer_can_remove: false,
-                minimum_quantity: 1,
-                maximum_quantity: 20,
-                customer_can_suggest_unit_amount: true,
-                minimum_unit_amount: 800,
-                maximum_unit_amount: 1_200,
-                unit_amount_increment: 100,
-                depends_on: Vec::new(),
-            },
-            OfferItemPolicy {
-                item_id: "support".into(),
-                customer_can_remove: true,
-                minimum_quantity: 1,
-                maximum_quantity: 1,
-                customer_can_suggest_unit_amount: false,
-                minimum_unit_amount: 2_000,
-                maximum_unit_amount: 2_000,
-                unit_amount_increment: 1,
-                depends_on: Vec::new(),
-            },
-        ];
-        let public_items = vec![
-            PublicOfferItem {
-                item_id: "seats".into(),
-                name: "Team seats".into(),
-                description: None,
-                unit_amount: 1_000,
-                quantity: 10,
-                required: true,
-                customer_can_remove: false,
-                customer_can_change_quantity: true,
-                customer_can_suggest_unit_amount: true,
-            },
-            PublicOfferItem {
-                item_id: "support".into(),
-                name: "Priority support".into(),
-                description: None,
-                unit_amount: 2_000,
-                quantity: 1,
-                required: false,
-                customer_can_remove: true,
-                customer_can_change_quantity: false,
-                customer_can_suggest_unit_amount: false,
-            },
-        ];
-        SessionInitialization {
-            session_id: "hgl_test.AAAAAAAAAAAAAAAAAAAAAA".into(),
-            organisation_id: "org_1".into(),
-            offer_id: "ofr_test.b3JnXzE.offer".into(),
-            offer_config_version: 3,
-            owner_user_id: "user_owner".into(),
-            customer_participant_id: "cus_1".into(),
-            customer_contact_email_ciphertext: "cipher".into(),
-            customer_contact_display: "cu****@example.com".into(),
-            customer_email_hmac: "hmac".into(),
-            customer_resume_secret_ciphertext: "resume".into(),
-            customer_resume_secret_hash: "resume_hash".into(),
-            customer_resume_expires_at: "2026-07-16T12:30:00Z".into(),
-            public_offer: PublicOfferView {
-                offer_id: "ofr_test.b3JnXzE.offer".into(),
-                config_version: 3,
-                name: "Growth plan".into(),
-                merchant_display_name: "Acme".into(),
-                currency: "gbp".into(),
-                billing_mode: BillingMode::Subscription,
-                billing_interval: Some(BillingInterval::Month),
-                checkout_mode: OfferCheckoutMode::MerchantManaged,
-                items: public_items,
-                baseline_total: 12_000,
-                terms_version: "terms_1".into(),
-                terms_url: "https://example.com/terms".into(),
-                response_expectation_hours: 24,
-                theme: theme.clone(),
-            },
-            private_offer_configuration: OfferConfiguration {
-                name: "Growth plan".into(),
-                merchant_display_name: "Acme".into(),
-                currency: "gbp".into(),
-                billing_mode: BillingMode::Subscription,
-                billing_interval: Some(BillingInterval::Month),
-                checkout: OfferCheckoutConfiguration {
-                    mode: OfferCheckoutMode::MerchantManaged,
-                    stripe_connection_id: None,
-                    stripe_connected_account_id: None,
-                    success_url: None,
-                    cancel_url: None,
-                },
-                catalog_snapshot,
-                policy,
-                allowed_origins: vec!["https://shop.example.com".into()],
-                terms_version: "terms_1".into(),
-                terms_url: "https://example.com/terms".into(),
-                response_expectation_hours: 24,
-                theme,
-            },
-            requested_at: "2026-07-16T12:00:00Z".into(),
-            expires_at: "2026-07-23T12:00:00Z".into(),
-        }
-    }
-
-    fn initialized() -> (HaggleSession, Vec<HaggleSessionEvent>) {
-        let events = HaggleSession::handle_command(
-            None,
-            HaggleSessionDomainCommand::Initialize(Box::new(initialization())),
-        )
-        .expect("initialize session");
-        let session = apply_events(None, &events).expect("initialized state");
-        (session, events)
-    }
-
-    fn customer_counter() -> ProposalInput {
-        ProposalInput {
-            items: vec![
-                ProposalItemInput {
-                    item_id: "seats".into(),
-                    included: true,
-                    quantity: 8,
-                    unit_amount: 900,
-                },
-                ProposalItemInput {
-                    item_id: "support".into(),
-                    included: false,
-                    quantity: 1,
-                    unit_amount: 2_000,
-                },
-            ],
-            note: Some("Eight seats without priority support".into()),
-        }
-    }
-
-    #[test]
-    fn two_participants_counter_replay_and_accept_the_exact_terms() {
-        let (initial, mut ledger) = initialized();
-        let aggregate_id = initial.aggregate_id;
-        let counter = HaggleSession::handle_command(
-            Some(&initial),
-            HaggleSessionDomainCommand::Counter {
-                aggregate_id,
-                actor: ParticipantRole::Customer,
-                command_id: "counter_1".into(),
-                expected_session_version: 1,
-                based_on_proposal_version: 1,
-                proposal: customer_counter(),
-                occurred_at: "2026-07-16T12:05:00Z".into(),
-            },
-        )
-        .expect("customer counter");
-        ledger.extend(counter);
-        let serialized = serde_json::to_string(&ledger).expect("serialize event ledger");
-        let replayed_events: Vec<HaggleSessionEvent> =
-            serde_json::from_str(&serialized).expect("deserialize event ledger");
-        let replayed = HaggleSession::from_events(&replayed_events).expect("replayed session");
-        assert_eq!(replayed.session_version, 2);
-        assert_eq!(replayed.turn, Some(ParticipantRole::Owner));
-        assert_eq!(replayed.current_proposal().total, 7_200);
-        let current = replayed.current_proposal().clone();
-        let accepted = HaggleSession::handle_command(
-            Some(&replayed),
-            HaggleSessionDomainCommand::Accept {
-                aggregate_id,
-                actor: ParticipantRole::Owner,
-                command_id: "accept_1".into(),
-                expected_session_version: 2,
-                proposal_version: current.proposal_version,
-                terms_hash: current.terms_hash.clone(),
-                occurred_at: "2026-07-16T12:06:00Z".into(),
-            },
-        )
-        .expect("owner acceptance");
-        let agreed = apply_events(Some(replayed), &accepted).expect("agreed session");
-        assert_eq!(agreed.lifecycle, HaggleLifecycle::Agreed);
-        let agreement = agreed.agreement.as_ref().expect("agreement");
-        assert_eq!(agreement.proposal, current);
-        assert_eq!(
-            agreement.agreement_id,
-            format!("agr.{}.3", initialization().session_id)
-        );
-        assert_eq!(
-            agreed.checkout,
-            Some(CheckoutHandoff {
-                mode: OfferCheckoutMode::MerchantManaged,
-                status: CheckoutStatus::Ready,
-                checkout_url: None,
-                reason_code: None,
-            })
-        );
-        let manifest = agreed
-            .merchant_agreement_view(&agreement.agreement_id)
-            .expect("merchant agreement manifest");
-        assert_eq!(manifest.agreement_id, agreement.agreement_id);
-        assert_eq!(manifest.total, 7_200);
-        assert_eq!(manifest.checkout_mode, OfferCheckoutMode::MerchantManaged);
-        assert_eq!(manifest.stripe_connected_account_id, None);
-    }
-
-    #[test]
-    fn resume_secret_rotates_once_and_replay_is_rejected() {
-        let (initial, _) = initialized();
-        let command = HaggleSessionDomainCommand::ResumeCustomer {
-            aggregate_id: initial.aggregate_id,
-            command_id: "resume_1".into(),
-            resume_secret_hash: "resume_hash".into(),
-            next_token_version: 2,
-            occurred_at: "2026-07-16T12:10:00Z".into(),
-        };
-        let events = HaggleSession::handle_command(Some(&initial), command.clone())
-            .expect("resume customer");
-        let resumed = apply_events(Some(initial), &events).expect("resumed session");
-        assert_eq!(resumed.customer_token_version, 2);
-        assert!(matches!(
-            HaggleSession::handle_command(Some(&resumed), command),
-            Err(HaggleSessionError::InvalidResumeSecret)
-        ));
-    }
-
-    #[test]
-    fn expired_resume_and_session_commands_are_terminal() {
-        let (initial, _) = initialized();
-        let expired_resume = HaggleSession::handle_command(
-            Some(&initial),
-            HaggleSessionDomainCommand::ResumeCustomer {
-                aggregate_id: initial.aggregate_id,
-                command_id: "resume_late".into(),
-                resume_secret_hash: "resume_hash".into(),
-                next_token_version: 2,
-                occurred_at: "2026-07-16T12:31:00Z".into(),
-            },
-        );
-        assert!(matches!(
-            expired_resume,
-            Err(HaggleSessionError::InvalidResumeSecret)
-        ));
-        let events = HaggleSession::handle_command(
-            Some(&initial),
-            HaggleSessionDomainCommand::Expire {
-                aggregate_id: initial.aggregate_id,
-                occurred_at: "2026-07-23T12:00:01Z".into(),
-            },
-        )
-        .expect("expire session");
-        let expired = apply_events(Some(initial), &events).expect("expired session");
-        assert_eq!(expired.lifecycle, HaggleLifecycle::Expired);
-        assert_eq!(expired.turn, None);
-    }
+fn timestamp_at_or_after(occurred_at: &str, deadline: &str) -> Result<bool, HaggleSessionError> {
+    let occurred_at = DateTime::parse_from_rfc3339(occurred_at).map_err(|error| {
+        HaggleSessionError::InvalidProposal(format!("Action timestamp is invalid: {error}"))
+    })?;
+    let deadline = DateTime::parse_from_rfc3339(deadline).map_err(|error| {
+        HaggleSessionError::InvalidProposal(format!("Session deadline is invalid: {error}"))
+    })?;
+    Ok(occurred_at >= deadline)
 }
+
+#[cfg(test)]
+#[path = "aggregate_tests.rs"]
+mod tests;

@@ -17,6 +17,7 @@ crate-type = ["cdylib"]
 tracing.workspace = true
 tracing-web.workspace = true
 tracing-subscriber.workspace = true
+time.workspace = true
 worker.workspace = true
 serde.workspace = true
 serde_json.workspace = true

@@ -18,11 +18,13 @@ interface InitOptions {
   offerId?: string;
   endpoint?: string;
   position?: Corner;
+  launcher?: boolean;
 }
 
 interface WidgetHandle {
   open(): Promise<void>;
   close(): void;
+  destroy(): void;
 }
 
 interface LetsHaggleApi {
@@ -96,11 +98,14 @@ function boot(opts: InitOptions): WidgetHandle | undefined {
   style.textContent = LAUNCHER_CSS;
   root.appendChild(style);
 
-  const launcher = document.createElement("button");
-  launcher.className = "lh-launcher";
-  launcher.setAttribute("aria-label", "Open Lets Haggle offer");
-  launcher.innerHTML = LAUNCHER_ICON;
-  root.appendChild(launcher);
+  const launcher =
+    opts.launcher === false ? null : document.createElement("button");
+  if (launcher) {
+    launcher.className = "lh-launcher";
+    launcher.setAttribute("aria-label", "Open Lets Haggle offer");
+    launcher.innerHTML = LAUNCHER_ICON;
+    root.appendChild(launcher);
+  }
 
   let config: WidgetConfig = {};
   let configPromise: Promise<WidgetConfig> | null = null;
@@ -112,7 +117,7 @@ function boot(opts: InitOptions): WidgetHandle | undefined {
       configPromise = fetchConfig(endpoint, resolvedOfferId).then((loaded) => {
         config = loaded;
         applyTheme(container, loaded.theme);
-        launcher.setAttribute("aria-label", "Open Lets Haggle offer");
+        launcher?.setAttribute("aria-label", "Open Lets Haggle offer");
         return loaded;
       });
     }
@@ -136,18 +141,23 @@ function boot(opts: InitOptions): WidgetHandle | undefined {
   const handle: WidgetHandle = {
     async open() {
       open = true;
-      launcher.style.display = "none";
+      if (launcher) launcher.style.display = "none";
       const app = await ensureApp();
       app.show();
     },
     close() {
       open = false;
-      launcher.style.display = "";
+      if (launcher) launcher.style.display = "";
       api?.hide();
+    },
+    destroy() {
+      api?.hide();
+      container.remove();
+      if (defaultWidget === handle) defaultWidget = undefined;
     },
   };
 
-  launcher.addEventListener("click", () => {
+  launcher?.addEventListener("click", () => {
     if (open) handle.close();
     else void handle.open();
   });
@@ -190,5 +200,6 @@ if (
     offerId: embedKey,
     endpoint: embedDataset.lhEndpoint,
     position: embedDataset.lhPosition as Corner | undefined,
+    launcher: embedDataset.lhLauncher !== "false",
   });
 }

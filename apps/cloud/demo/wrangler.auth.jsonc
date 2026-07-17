@@ -1,0 +1,11 @@
+{
+  "$schema": "../../../node_modules/wrangler/config-schema.json",
+  "name": "lets-haggle-demo-auth",
+  "main": "auth-worker.mjs",
+  "compatibility_date": "2026-06-05",
+  "dev": {
+    "ip": "127.0.0.1",
+    "port": 8003,
+  },
+  "workers_dev": false,
+}

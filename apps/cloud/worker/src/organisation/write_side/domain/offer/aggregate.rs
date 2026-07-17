@@ -384,13 +384,7 @@ fn validate_configuration(
         return invalid("Add at least one allowed origin before activation");
     }
     bounded_text(&configuration.terms_version, "Terms version", 120)?;
-    if !configuration.terms_url.starts_with("https://")
-        || configuration.terms_url.len() > 500
-        || configuration
-            .terms_url
-            .bytes()
-            .any(|byte| byte.is_ascii_whitespace())
-    {
+    if !is_https_url(&configuration.terms_url) {
         return invalid("Terms URL must be an HTTPS URL");
     }
     if configuration.response_expectation_hours == 0
@@ -492,18 +486,43 @@ fn bounded_text(value: &str, label: &str, maximum: usize) -> Result<(), OfferDom
 }
 
 fn is_exact_https_origin(value: &str) -> bool {
-    let Some(authority) = value.strip_prefix("https://") else {
+    if let Some(authority) = value.strip_prefix("https://") {
+        return !authority.is_empty()
+            && !authority.contains(['/', '?', '#', '@'])
+            && !authority.bytes().any(|byte| byte.is_ascii_whitespace());
+    }
+    let Some(authority) = value.strip_prefix("http://") else {
         return false;
     };
-    !authority.is_empty()
-        && !authority.contains(['/', '?', '#', '@'])
-        && !authority.bytes().any(|byte| byte.is_ascii_whitespace())
+    if authority.contains(['/', '?', '#', '@'])
+        || authority.bytes().any(|byte| byte.is_ascii_whitespace())
+    {
+        return false;
+    }
+    ["localhost", "127.0.0.1", "[::1]"].iter().any(|host| {
+        authority == *host
+            || authority
+                .strip_prefix(&format!("{host}:"))
+                .is_some_and(|port| {
+                    !port.is_empty() && port.bytes().all(|byte| byte.is_ascii_digit())
+                })
+    })
 }
 
 fn is_https_url(value: &str) -> bool {
-    value.starts_with("https://")
-        && value.len() <= 500
-        && !value.bytes().any(|byte| byte.is_ascii_whitespace())
+    if value.len() > 500 || value.bytes().any(|byte| byte.is_ascii_whitespace()) {
+        return false;
+    }
+    if value.starts_with("https://") {
+        return true;
+    }
+    ["http://localhost", "http://127.0.0.1", "http://[::1]"]
+        .iter()
+        .any(|prefix| {
+            value.strip_prefix(prefix).is_some_and(|rest| {
+                rest.is_empty() || rest.starts_with(':') || rest.starts_with('/')
+            })
+        })
 }
 
 fn is_stripe_product_id(value: &str) -> bool {
@@ -581,6 +600,14 @@ mod tests {
                 border: "#d8d0c4".into(),
             },
         }
+    }
+
+    #[test]
+    fn localhost_is_an_explicit_origin_exception() {
+        assert!(is_exact_https_origin("http://localhost:8790"));
+        assert!(is_exact_https_origin("http://127.0.0.1:8790"));
+        assert!(!is_exact_https_origin("http://localhost.example:8790"));
+        assert!(!is_exact_https_origin("http://localhost:8790/path"));
     }
 
     fn create(configuration: OfferConfiguration) -> OfferCommand {

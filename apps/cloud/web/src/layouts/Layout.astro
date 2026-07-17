@@ -26,6 +26,7 @@ const fontHref = `https://fonts.googleapis.com/css2?${fontFamilies}&display=swap
 const canonical = Astro.site
   ? new URL(Astro.url.pathname, Astro.site).href
   : Astro.url.href;
+const localDemo = import.meta.env.PUBLIC_LH_DEMO === "true";
 ---
 
 <!doctype html>
@@ -57,9 +58,15 @@ const canonical = Astro.site
         } catch (e) {}
       })();
     </script>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href={fontHref} rel="stylesheet" />
+    {
+      !localDemo && (
+        <>
+          <link rel="preconnect" href="https://fonts.googleapis.com" />
+          <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+          <link href={fontHref} rel="stylesheet" />
+        </>
+      )
+    }
     {transitions && <ClientRouter />}
   </head>
   <body>

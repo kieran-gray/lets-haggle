@@ -2,7 +2,7 @@
 
 ## Build progress
 
-Last updated: 2026-07-16
+Last updated: 2026-07-17
 
 ### Step 0: Copy and establish a green baseline
 
@@ -88,6 +88,19 @@ address, uses stable provider idempotency keys, and records the accepted or
 attention delivery state back into the Session aggregate. Resume GET requests are
 side-effect free; the same-site confirmation POST consumes the one-time secret and
 rotates the participant token version.
+
+Architecture hardening completed on 2026-07-17 makes the stored deadline
+authoritative in every participant decision, runs expiry before alarm-driven
+external work, persists and retries each Session effect independently, and resolves
+authorization-sensitive Stripe integration state from the aggregate rather than
+the owner-facing projection.
+
+The Session slice now follows the Organisation slice's module boundaries. Aggregate
+state, commands, events, and errors are separated from application command
+processing, read-model mapping, HTTP routes, WebSockets, setup, infrastructure,
+and process management. The Durable Object module is limited to Cloudflare
+lifecycle coordination. This was a source-only refactor with no schema migration
+or compatibility path.
 
 The exit condition is covered by a real Workers integration scenario that creates
 and freezes an offer, initializes the Session through the Organisation alarm,
@@ -353,6 +366,32 @@ Detailed progress and verification results are recorded in
 
 Exit when the copied origin is invisible in the experience but still obvious in
 the reliability of the implementation.
+
+### 6. Expand the demo into a full local product rehearsal
+
+Status: Planned. The current deterministic widget rehearsal proves the customer
+states but does not exercise the owner application, two-party realtime flow,
+event-sourced seed, or Checkout transport. The replacement design is specified in
+`docs/LOCAL_DEMO_PLAN.md`.
+
+- Replace the floating launcher with a merchant-owned inline `Haggle with me`
+  entry on a complete pricing page.
+- Run the real owner desk, control plane, Durable Objects, Workflows queues, and
+  Widget Worker without secrets or sign-up.
+- Simulate Clerk, Turnstile, Nango, Stripe, and email only at their external
+  boundaries.
+- Seed Stripe history, catalog, Offers, and example Haggles through commands and
+  integration-result paths.
+- Complete one manual customer and owner proposal exchange through realtime.
+- Build the local Checkout mirror from the frozen agreement.
+- Add separate first-run and recovery rehearsals without delaying the primary
+  judge path.
+- Prove the full path makes no external network requests and works twice from a
+  clean start.
+
+Exit when `npm run demo` starts the complete environment, the three-minute judge
+path is obvious without narration, and the same product components and domain
+transitions remain valid for a live deployment.
 
 ## The Pete test
 

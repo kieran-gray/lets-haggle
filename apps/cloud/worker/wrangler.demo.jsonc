@@ -1,0 +1,60 @@
+{
+  "$schema": "../../../node_modules/wrangler/config-schema.json",
+  "name": "lets-haggle-cloud-worker-demo",
+  "main": "build/worker/shim.mjs",
+  "compatibility_date": "2026-06-05",
+  "compatibility_flags": ["nodejs_compat"],
+  "dev": {
+    "ip": "127.0.0.1",
+    "port": 8000,
+  },
+  "workers_dev": false,
+  "services": [
+    {
+      "binding": "AUTH_SERVICE_API",
+      "service": "lets-haggle-demo-auth",
+    },
+  ],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "ORGANISATION",
+        "class_name": "Organisation",
+      },
+      {
+        "name": "HAGGLE_SESSION",
+        "class_name": "HaggleSessionDurableObject",
+      },
+    ],
+  },
+  "queues": {
+    "producers": [
+      {
+        "binding": "HAGGLE_NOTIFICATION_QUEUE",
+        "queue": "lets-haggle-notification-queue-demo",
+      },
+      {
+        "binding": "HAGGLE_COMMERCE_QUEUE",
+        "queue": "lets-haggle-commerce-queue-demo",
+      },
+    ],
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["Organisation", "HaggleSessionDurableObject"],
+    },
+  ],
+  "vars": {
+    "ALLOWED_ORIGINS": "http://localhost:4321,http://localhost:8790",
+    "DEFAULT_BATCH_SIZE": "10000",
+    "HAGGLE_GATEWAY_SECRET": "local-demo-gateway-secret",
+    "HAGGLE_MERCHANT_AGREEMENT_KEYS": "[{\"key\":\"local-demo-merchant-agreement-key\",\"organisation_id\":\"org_demo_northline\"}]",
+    "NANGO_SECRET_KEY": "local-demo-nango-secret",
+    "NANGO_WEBHOOK_SECRET": "local-demo-nango-webhook-secret",
+    "NANGO_API_BASE_URL": "http://127.0.0.1:8790/nango",
+    "NANGO_STRIPE_LIVE_INTEGRATION_ID": "stripe-app-sandbox-external-live",
+    "NANGO_STRIPE_SANDBOX_APP_DOMAIN": "chnlink_local_demo",
+    "NANGO_STRIPE_LIVE_APP_DOMAIN": "chnlink_local_demo",
+  },
+}

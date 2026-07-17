@@ -66,6 +66,7 @@ pub struct WriteModel {
 
 pub struct ReadModel {
     pub offer_aggregate_repository: Rc<dyn AggregateRepositoryTrait<Offer>>,
+    pub stripe_connection_aggregate_repository: Rc<dyn AggregateRepositoryTrait<StripeConnection>>,
     pub offer_repository: SqlOfferRepository,
     pub owner_haggles_repository: SqlOwnerHagglesRepository,
     pub stripe_connection_repository: SqlStripeConnectionRepository,
@@ -126,12 +127,13 @@ impl OrganisationServices {
             ),
             stripe_catalog_command_processor: StripeCatalogCommandProcessor::new(
                 stripe_catalog_repository,
-                stripe_connection_repository,
+                stripe_connection_repository.clone(),
             ),
             websocket_service: WebSocketService::default(),
         };
         let read_model = ReadModel {
             offer_aggregate_repository: offer_repository,
+            stripe_connection_aggregate_repository: stripe_connection_repository,
             offer_repository: SqlOfferRepository::create(sql.clone()),
             owner_haggles_repository: SqlOwnerHagglesRepository::create(sql.clone()),
             stripe_connection_repository: SqlStripeConnectionRepository::create(sql.clone()),

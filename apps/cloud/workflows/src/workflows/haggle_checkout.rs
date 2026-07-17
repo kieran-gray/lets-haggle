@@ -88,10 +88,11 @@ pub async fn consume(
             return Err(error);
         }
     };
-    let stripe = WorkerStripeClient::new(
+    let stripe = WorkerStripeClient::with_nango_base_url(
         config.secret_key.clone(),
         binding.provider_config_key,
         binding.nango_connection_id,
+        config.api_base_url.clone(),
     );
     match stripe.create_checkout(&request).await {
         Ok(session) => {
@@ -125,8 +126,8 @@ fn checkout_request(job: &StripeCheckoutJob) -> Result<ConnectedCheckoutRequest,
         || job.currency.len() != 3
         || !job.currency.bytes().all(|byte| byte.is_ascii_lowercase())
         || job.line_items.is_empty()
-        || !job.success_url.starts_with("https://")
-        || !job.cancel_url.starts_with("https://")
+        || !is_checkout_return_url(&job.success_url)
+        || !is_checkout_return_url(&job.cancel_url)
     {
         return Err(terminal(
             "Checkout job configuration is not valid",
@@ -188,6 +189,22 @@ fn checkout_request(job: &StripeCheckoutJob) -> Result<ConnectedCheckoutRequest,
     })
 }
 
+fn is_checkout_return_url(value: &str) -> bool {
+    if value.len() > 500 || value.bytes().any(|byte| byte.is_ascii_whitespace()) {
+        return false;
+    }
+    if value.starts_with("https://") {
+        return true;
+    }
+    ["http://localhost", "http://127.0.0.1", "http://[::1]"]
+        .iter()
+        .any(|prefix| {
+            value.strip_prefix(prefix).is_some_and(|rest| {
+                rest.is_empty() || rest.starts_with(':') || rest.starts_with('/')
+            })
+        })
+}
+
 async fn resolve_stripe_binding(
     env: &Env,
     job: &StripeCheckoutJob,
@@ -227,11 +244,17 @@ async fn resolve_stripe_binding(
             "checkout_connection",
         ));
     }
-    let connection: Option<CheckoutStripeConnection> = response.json().await.map_err(|error| {
+    let response_body = response.text().await.map_err(|error| {
         retryable(format!(
-            "Stripe connection response could not be decoded: {error}"
+            "Stripe connection response could not be read: {error}"
         ))
     })?;
+    let connection: Option<CheckoutStripeConnection> = serde_json::from_str(&response_body)
+        .map_err(|error| {
+            retryable(format!(
+                "Stripe connection response could not be decoded: {error}"
+            ))
+        })?;
     let connection = connection.ok_or_else(|| {
         terminal(
             "The Stripe connection is unavailable",

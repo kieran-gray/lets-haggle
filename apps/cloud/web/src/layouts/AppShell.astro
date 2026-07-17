@@ -27,6 +27,7 @@ const { breadcrumb = [], fullBleed = false, org: suppliedOrg } = Astro.props;
 const path = Astro.url.pathname;
 const auth = Astro.locals.auth();
 const org = suppliedOrg ?? (await api.organisations.active(auth));
+const localDemo = import.meta.env.PUBLIC_LH_DEMO === "true";
 
 const navItems: { label: string; href: string; icon: IconName }[] = [
   { label: "Home", href: routes.home, icon: "home" },
@@ -35,7 +36,12 @@ const navItems: { label: string; href: string; icon: IconName }[] = [
 ];
 ---
 
-<div class="drawer lg:drawer-open" data-app-root data-org-id={org.id}>
+<div
+  class="drawer lg:drawer-open"
+  data-app-root
+  data-org-id={org.id}
+  data-local-demo={localDemo ? "true" : undefined}
+>
   <input
     id="app-drawer"
     type="checkbox"
@@ -142,41 +148,59 @@ const navItems: { label: string; href: string; icon: IconName }[] = [
         >
       </a>
 
-      <Show when="signed-in">
-        <div
-          class="is-drawer-close:justify-center border-base-300 relative flex min-h-13 w-full border-b p-2"
-          data-org-switcher-wrap
-        >
-          <div
-            class="skeleton rounded-field absolute inset-2"
-            data-org-skeleton
-            aria-hidden="true"
-          >
+      {
+        localDemo ? (
+          <div class="is-drawer-close:justify-center border-base-300 flex min-h-13 w-full border-b p-2">
+            <a
+              href={routes.home}
+              class="is-drawer-close:justify-center hover:bg-base-200 rounded-field flex min-h-11 w-full items-center gap-3 px-2"
+            >
+              <span class="bg-success size-2 shrink-0 rounded-full" />
+              <span class="is-drawer-close:hidden min-w-0">
+                <strong class="block truncate text-xs">{org.name}</strong>
+                <span class="text-base-content/45 block truncate font-mono text-[9px] tracking-[0.12em] uppercase">
+                  Local demo
+                </span>
+              </span>
+            </a>
           </div>
-          <OrganizationSwitcher
-            hidePersonal={true}
-            afterCreateOrganizationUrl={routes.home}
-            afterSelectOrganizationUrl="/"
-            afterLeaveOrganizationUrl="/"
-            appearance={{
-              elements: {
-                rootBox: "w-full",
-                organizationSwitcherTrigger:
-                  "w-full justify-between gap-2 px-2 py-1.5 rounded-field text-base-content hover:bg-base-200",
-              },
-            }}
-          />
-        </div>
+        ) : (
+          <Show when="signed-in">
+            <div
+              class="is-drawer-close:justify-center border-base-300 relative flex min-h-13 w-full border-b p-2"
+              data-org-switcher-wrap
+            >
+              <div
+                class="skeleton rounded-field absolute inset-2"
+                data-org-skeleton
+                aria-hidden="true"
+              />
+              <OrganizationSwitcher
+                hidePersonal={true}
+                afterCreateOrganizationUrl={routes.home}
+                afterSelectOrganizationUrl="/"
+                afterLeaveOrganizationUrl="/"
+                appearance={{
+                  elements: {
+                    rootBox: "w-full",
+                    organizationSwitcherTrigger:
+                      "w-full justify-between gap-2 px-2 py-1.5 rounded-field text-base-content hover:bg-base-200",
+                  },
+                }}
+              />
+            </div>
+          </Show>
+        )
+      }
 
-        <nav class="w-full grow px-2 py-4" aria-label="Primary">
-          <div
-            class="text-base-content/40 is-drawer-close:hidden px-3 pb-2 text-[10px] font-medium tracking-[0.18em] uppercase"
-          >
-            Negotiation desk
-          </div>
-          <ul class="menu menu-sm w-full gap-1 p-0">
-            {
-              navItems.map((item) => (
+      {
+        localDemo ? (
+          <nav class="w-full grow px-2 py-4" aria-label="Primary">
+            <div class="text-base-content/40 is-drawer-close:hidden px-3 pb-2 text-[10px] font-medium tracking-[0.18em] uppercase">
+              Negotiation desk
+            </div>
+            <ul class="menu menu-sm w-full gap-1 p-0">
+              {navItems.map((item) => (
                 <li>
                   <a
                     href={item.href}
@@ -193,47 +217,113 @@ const navItems: { label: string; href: string; icon: IconName }[] = [
                     <span class="is-drawer-close:hidden">{item.label}</span>
                   </a>
                 </li>
-              ))
-            }
-          </ul>
-        </nav>
-      </Show>
+              ))}
+            </ul>
+          </nav>
+        ) : (
+          <Show when="signed-in">
+            <nav class="w-full grow px-2 py-4" aria-label="Primary">
+              <div class="text-base-content/40 is-drawer-close:hidden px-3 pb-2 text-[10px] font-medium tracking-[0.18em] uppercase">
+                Negotiation desk
+              </div>
+              <ul class="menu menu-sm w-full gap-1 p-0">
+                {navItems.map((item) => (
+                  <li>
+                    <a
+                      href={item.href}
+                      data-nav-link
+                      class:list={[
+                        "is-drawer-close:tooltip is-drawer-close:tooltip-right py-2.5",
+                        (path === item.href ||
+                          path.startsWith(`${item.href}/`)) &&
+                          "active",
+                      ]}
+                      data-tip={item.label}
+                    >
+                      <Icon name={item.icon} class="size-5 shrink-0" />
+                      <span class="is-drawer-close:hidden">{item.label}</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          </Show>
+        )
+      }
 
-      <Show when="signed-out">
-        <div class="grow"></div>
-      </Show>
+      {
+        !localDemo && (
+          <Show when="signed-out">
+            <div class="grow" />
+          </Show>
+        )
+      }
 
-      <Show when="signed-in">
-        <div class="border-base-300 w-full shrink-0 border-t">
-          <SettingsMenu
-            stripeHref={routes.stripeSettings}
-            active={path.startsWith(routes.settings)}
-          />
-
-          <div
-            class="border-base-300 is-drawer-close:justify-center flex items-center gap-2 border-t px-4 py-3"
-          >
-            <UserButton />
-            <span
-              class="text-base-content/50 is-drawer-close:hidden truncate text-sm"
-              >Account</span
+      {
+        localDemo ? (
+          <div class="border-base-300 w-full shrink-0 border-t">
+            <SettingsMenu
+              stripeHref={routes.stripeSettings}
+              active={path.startsWith(routes.settings)}
+            />
+            <a
+              href="/demo/scenario/ready"
+              class="is-drawer-close:justify-center hover:bg-base-200 border-base-300 flex min-h-12 w-full items-center gap-3 border-t px-4 py-2"
             >
-          </div>
-
-          <div
-            class="is-drawer-close:tooltip is-drawer-close:tooltip-right border-base-300 flex w-full justify-center border-t p-2"
-            data-tip="Expand"
-          >
-            <label
-              for="app-drawer"
-              class="btn btn-ghost btn-sm btn-square drawer-button is-drawer-open:rotate-y-180 w-full"
-              aria-label="Collapse navigation"
+              <span class="border-success/40 text-success grid size-7 shrink-0 place-items-center rounded-full border font-mono text-[10px]">
+                NS
+              </span>
+              <span class="is-drawer-close:hidden min-w-0">
+                <strong class="block truncate text-xs">Demo owner</strong>
+                <span class="text-base-content/45 block text-[10px]">
+                  No sign-in required
+                </span>
+              </span>
+            </a>
+            <div
+              class="is-drawer-close:tooltip is-drawer-close:tooltip-right border-base-300 flex w-full justify-center border-t p-2"
+              data-tip="Expand"
             >
-              <Icon name="chevrons-right" class="size-4" />
-            </label>
+              <label
+                for="app-drawer"
+                class="btn btn-ghost btn-sm btn-square drawer-button is-drawer-open:rotate-y-180 w-full"
+                aria-label="Collapse navigation"
+              >
+                <Icon name="chevrons-right" class="size-4" />
+              </label>
+            </div>
           </div>
-        </div>
-      </Show>
+        ) : (
+          <Show when="signed-in">
+            <div class="border-base-300 w-full shrink-0 border-t">
+              <SettingsMenu
+                stripeHref={routes.stripeSettings}
+                active={path.startsWith(routes.settings)}
+              />
+
+              <div class="border-base-300 is-drawer-close:justify-center flex items-center gap-2 border-t px-4 py-3">
+                <UserButton />
+                <span class="text-base-content/50 is-drawer-close:hidden truncate text-sm">
+                  Account
+                </span>
+              </div>
+
+              <div
+                class="is-drawer-close:tooltip is-drawer-close:tooltip-right border-base-300 flex w-full justify-center border-t p-2"
+                data-tip="Expand"
+              >
+                <label
+                  for="app-drawer"
+                  class="btn btn-ghost btn-sm btn-square drawer-button is-drawer-open:rotate-y-180 w-full"
+                  aria-label="Collapse navigation"
+                >
+                  <Icon name="chevrons-right" class="size-4" />
+                </label>
+              </div>
+            </div>
+          </Show>
+        )
+      }
     </div>
   </div>
 </div>
@@ -302,8 +392,9 @@ const navItems: { label: string; href: string; icon: IconName }[] = [
 
   function watchOrganisation() {
     if (shellWindow.__lhOrganisationWatchBound) return;
-    const initialOrganisationId =
-      document.querySelector<HTMLElement>("[data-app-root]")?.dataset.orgId;
+    const appRoot = document.querySelector<HTMLElement>("[data-app-root]");
+    if (appRoot?.dataset.localDemo === "true") return;
+    const initialOrganisationId = appRoot?.dataset.orgId;
     if (!initialOrganisationId) return;
 
     const watch = () => {

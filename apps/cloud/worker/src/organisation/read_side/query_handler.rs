@@ -113,18 +113,20 @@ impl<'a> QueryHandler<'a> {
             } => {
                 let connection = self
                     .read_model
-                    .stripe_connection_repository
-                    .get(&stripe_connection_id.to_string())?;
+                    .stripe_connection_aggregate_repository
+                    .load(&stripe_connection_id.to_string())?;
                 if connection
                     .as_ref()
-                    .is_some_and(|model| model.organisation_id != *organisation_id)
+                    .is_some_and(|aggregate| aggregate.organisation_id() != organisation_id)
                 {
                     return Err(AppError::NotFound(
                         "Stripe connection not found".to_string(),
                     ));
                 }
                 Ok(serde_json::to_value(
-                    connection.map(StripeConnectionIntegrationReadModel::from),
+                    connection
+                        .as_ref()
+                        .map(StripeConnectionIntegrationReadModel::from),
                 )?)
             }
         }

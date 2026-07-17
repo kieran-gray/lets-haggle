@@ -133,6 +133,59 @@ function nangoErrorType(error: unknown): string {
   return "";
 }
 
+async function authorizeLocalStripe(
+  session: StripeNangoSession,
+): Promise<boolean> {
+  const baseUrl =
+    import.meta.env.PUBLIC_LH_DEMO_SERVICE_URL ?? "http://localhost:8790";
+  const authorizeUrl = new URL("/stripe/authorize", baseUrl);
+  authorizeUrl.searchParams.set("token", session.token);
+  const popup = window.open(
+    authorizeUrl,
+    "lets-haggle-demo-stripe",
+    "popup,width=720,height=760",
+  );
+  if (!popup) {
+    throw new Error(
+      "The Stripe window was blocked. Allow popups and try again.",
+    );
+  }
+  return new Promise<boolean>((resolve, reject) => {
+    const expectedOrigin = new URL(baseUrl).origin;
+    const timeout = window.setTimeout(() => {
+      cleanup();
+      popup.close();
+      reject(new Error("Stripe authorization timed out. Try again."));
+    }, 120_000);
+    const closed = window.setInterval(() => {
+      if (!popup.closed) return;
+      cleanup();
+      resolve(false);
+    }, 300);
+    const onMessage = (event: MessageEvent) => {
+      if (
+        event.origin !== expectedOrigin ||
+        event.source !== popup ||
+        !event.data ||
+        event.data.type !== "lh-demo-stripe-authorized" ||
+        event.data.token !== session.token
+      ) {
+        return;
+      }
+      cleanup();
+      popup.close();
+      if (event.data.success === true) resolve(true);
+      else reject(new Error("Stripe authorization did not finish. Try again."));
+    };
+    const cleanup = () => {
+      window.clearTimeout(timeout);
+      window.clearInterval(closed);
+      window.removeEventListener("message", onMessage);
+    };
+    window.addEventListener("message", onMessage);
+  });
+}
+
 async function recordStripeAuthorizationAbort(
   environment: StripeEnvironment,
   stripeConnectionId: string,
@@ -163,6 +216,17 @@ export async function authorizeStripe(
         }
       : { environment },
   );
+  if (import.meta.env.PUBLIC_LH_DEMO === "true") {
+    const completed = await authorizeLocalStripe(session);
+    if (!completed) {
+      await recordStripeAuthorizationAbort(
+        environment,
+        session.stripe_connection_id,
+        "window_closed",
+      );
+    }
+    return completed;
+  }
   const { default: Nango } = await import("@nangohq/frontend");
   const nango = new Nango({ connectSessionToken: session.token });
 

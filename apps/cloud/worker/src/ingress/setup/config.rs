@@ -15,6 +15,7 @@ pub struct Config {
 pub struct NangoConfig {
     pub secret_key: String,
     pub webhook_secret: String,
+    pub api_base_url: String,
     pub live_integration_id: String,
     pub sandbox_app_domain: Option<String>,
     pub live_app_domain: Option<String>,
@@ -67,6 +68,7 @@ impl ConfigTrait<Config> for Config {
         let nango = NangoConfig {
             secret_key: secret_or_var(env, "NANGO_SECRET_KEY")?,
             webhook_secret: secret_or_var(env, "NANGO_WEBHOOK_SECRET")?,
+            api_base_url: service_base_url(env, "NANGO_API_BASE_URL", "https://api.nango.dev")?,
             live_integration_id: required_identifier(env, "NANGO_STRIPE_LIVE_INTEGRATION_ID")?,
             sandbox_app_domain: optional_identifier(env, "NANGO_STRIPE_SANDBOX_APP_DOMAIN")?,
             live_app_domain: optional_identifier(env, "NANGO_STRIPE_LIVE_APP_DOMAIN")?,
@@ -135,4 +137,21 @@ fn optional_https_url(env: &Env, name: &str) -> Result<Option<String>, SetupErro
         )));
     }
     Ok(Some(value))
+}
+
+fn service_base_url(env: &Env, name: &str, default: &str) -> Result<String, SetupError> {
+    let value = env
+        .var(name)
+        .map(|value| value.to_string())
+        .unwrap_or_else(|_| default.to_string());
+    let local = value.starts_with("http://127.0.0.1:") || value.starts_with("http://localhost:");
+    if value.len() > 500
+        || value.bytes().any(|byte| byte.is_ascii_whitespace())
+        || (!value.starts_with("https://") && !local)
+    {
+        return Err(SetupError::InvalidVariable(format!(
+            "{name} must use HTTPS or an explicit loopback URL"
+        )));
+    }
+    Ok(value.trim_end_matches('/').to_string())
 }

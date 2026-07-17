@@ -75,8 +75,22 @@ impl WorkerStripeClient {
         provider_config_key: String,
         nango_connection_id: String,
     ) -> Self {
+        Self::with_nango_base_url(
+            nango_secret_key,
+            provider_config_key,
+            nango_connection_id,
+            "https://api.nango.dev".to_string(),
+        )
+    }
+
+    pub fn with_nango_base_url(
+        nango_secret_key: String,
+        provider_config_key: String,
+        nango_connection_id: String,
+        nango_api_base_url: String,
+    ) -> Self {
         Self {
-            nango: WorkerNangoClient::new(nango_secret_key),
+            nango: WorkerNangoClient::with_base_url(nango_secret_key, nango_api_base_url),
             provider_config_key,
             nango_connection_id,
         }

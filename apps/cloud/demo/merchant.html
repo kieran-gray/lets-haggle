@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Northline Studio annual creative programmes."
+    />
+    <title>Northline Studio · Annual programmes</title>
+    <link rel="stylesheet" href="/demo.css" />
+    <script>
+      window.turnstile = {
+        render(container, options) {
+          container.dataset.demoVerification = "ready";
+          container._demoOptions = options;
+          return "local-demo-turnstile";
+        },
+        execute(container) {
+          queueMicrotask(() =>
+            container._demoOptions.callback("local-demo-turnstile-token"),
+          );
+        },
+        reset() {},
+      };
+    </script>
+  </head>
+  <body>
+    <aside class="demo-rail" aria-label="Local demo navigation">
+      <div class="demo-rail__brand">
+        <span class="demo-rail__pulse" aria-hidden="true"></span>
+        <strong>Lets Haggle local demo</strong>
+        <span id="demo-status">Preparing the merchant</span>
+      </div>
+      <nav>
+        <a aria-current="page" href="/">Customer store</a>
+        <a href="http://localhost:4321/" target="_blank" rel="noreferrer"
+          >Owner desk <span id="owner-count" class="count">0</span></a
+        >
+        <a href="/mail" target="_blank">Demo inbox</a>
+        <a
+          href="http://localhost:4321/demo/scenario/setup"
+          target="_blank"
+          rel="noreferrer"
+          >First-run setup</a
+        >
+        <button id="new-run" type="button">New customer run</button>
+      </nav>
+    </aside>
+
+    <header class="site-header">
+      <a class="wordmark" href="/" aria-label="Northline Studio home">
+        <span>NORTHLINE</span>
+        <i></i>
+        <span>STUDIO</span>
+      </a>
+      <nav aria-label="Northline">
+        <a href="#programmes">Programmes</a>
+        <a href="#approach">Approach</a>
+        <a href="#notes">Field notes</a>
+      </nav>
+      <span class="availability">Booking Q4</span>
+    </header>
+
+    <main>
+      <section class="story" id="approach">
+        <div class="story__index" aria-hidden="true">01 / 03</div>
+        <div class="story__copy">
+          <p class="kicker">Annual creative partnerships · 2026</p>
+          <h1>One studio.<br />A year of work.</h1>
+          <p class="lede">
+            A reserved creative team for campaigns, product launches, and the
+            moments that cannot wait for another procurement cycle.
+          </p>
+        </div>
+        <dl class="story__facts">
+          <div>
+            <dt>Response</dt>
+            <dd>Within 4 hours</dd>
+          </div>
+          <div>
+            <dt>Format</dt>
+            <dd>One exact proposal</dd>
+          </div>
+          <div>
+            <dt>Payment</dt>
+            <dd>Merchant Checkout</dd>
+          </div>
+        </dl>
+      </section>
+
+      <section
+        class="programmes"
+        id="programmes"
+        aria-labelledby="programme-title"
+      >
+        <header class="programmes__header">
+          <div>
+            <p class="kicker">Choose a starting point</p>
+            <h2 id="programme-title">Prepared programmes</h2>
+          </div>
+          <p>
+            Every programme has a listed path and a private negotiation path.
+            Change the package for a visible reason, then agree one exact
+            version.
+          </p>
+        </header>
+
+        <div class="programme-table">
+          <div
+            class="programme-list"
+            id="programme-list"
+            role="radiogroup"
+            aria-label="Pricing options"
+          >
+            <div class="loading-row">Loading prepared programmes…</div>
+          </div>
+
+          <article class="selection" aria-live="polite">
+            <header class="selection__header">
+              <div>
+                <p class="kicker">Selected package</p>
+                <h3 id="selected-name">Preparing your package</h3>
+              </div>
+              <span id="selected-cadence" class="cadence">One time</span>
+            </header>
+            <p id="selected-description" class="selection__description"></p>
+            <div class="manifest" id="selected-items"></div>
+            <div class="selection__total">
+              <span>Prepared total</span>
+              <strong id="selected-total">£0</strong>
+            </div>
+            <div class="selection__actions">
+              <button
+                id="haggle"
+                class="action action--primary"
+                type="button"
+                disabled
+              >
+                <span>Haggle with me</span>
+                <span aria-hidden="true">↔</span>
+              </button>
+              <button
+                id="listed"
+                class="action action--quiet"
+                type="button"
+                disabled
+              >
+                Review listed package
+              </button>
+            </div>
+            <p class="selection__promise">
+              Private, turn-based, and optional. Every turn is a complete
+              proposal. Northline usually replies within four hours.
+            </p>
+          </article>
+        </div>
+      </section>
+
+      <section class="notes" id="notes">
+        <p class="kicker">What stays clear</p>
+        <div>
+          <h2>The package moves.<br />The agreement does not.</h2>
+          <p>
+            Products, quantities, and allowed amounts explain every change. Once
+            both sides accept one version, that exact manifest becomes the
+            merchant payment handoff.
+          </p>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <span>Northline Studio · London</span>
+      <span>Demo commerce experience for Lets Haggle</span>
+    </footer>
+
+    <script type="module" src="/merchant.js"></script>
+  </body>
+</html>

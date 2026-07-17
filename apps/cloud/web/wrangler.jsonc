@@ -2,10 +2,7 @@
   "$schema": "../../../node_modules/wrangler/config-schema.json",
   "name": "lets-haggle-cloud-web",
   "compatibility_date": "2026-06-02",
-  "compatibility_flags": [
-    "global_fetch_strictly_public",
-    "nodejs_compat"
-  ],
+  "compatibility_flags": ["global_fetch_strictly_public", "nodejs_compat"],
   "observability": {
     "enabled": true,
   },
@@ -22,9 +19,7 @@
     "directory": "dist/client",
   },
   "secrets": {
-    "required": [
-      "CLERK_SECRET_KEY"
-    ],
+    "required": ["CLERK_SECRET_KEY"],
   },
   "vars": {
     "PUBLIC_CLERK_PUBLISHABLE_KEY": "pk_test_aW4tdmlwZXItNTAuY2xlcmsuYWNjb3VudHMuZGV2JA",
@@ -39,9 +34,7 @@
   "env": {
     "dev": {
       "secrets": {
-        "required": [
-          "CLERK_SECRET_KEY"
-        ],
+        "required": ["CLERK_SECRET_KEY"],
       },
       "vars": {
         "PUBLIC_CLERK_PUBLISHABLE_KEY": "pk_test_aW4tdmlwZXItNTAuY2xlcmsuYWNjb3VudHMuZGV2JA",
@@ -53,6 +46,23 @@
           "service": "lets-haggle-cloud-worker-dev",
         },
       ],
-    }
-  }
+    },
+    "demo": {
+      "secrets": {
+        "required": [],
+      },
+      "vars": {
+        "PUBLIC_CLERK_PUBLISHABLE_KEY": "pk_test_local_demo",
+        "PUBLIC_LH_DEMO": "true",
+        "PUBLIC_LH_DEMO_SERVICE_URL": "http://localhost:8790",
+        "PUBLIC_URL": "http://localhost:4321",
+      },
+      "services": [
+        {
+          "binding": "BACKEND",
+          "service": "lets-haggle-cloud-worker-demo",
+        },
+      ],
+    },
+  },
 }

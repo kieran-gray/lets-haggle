@@ -203,7 +203,10 @@ async fn owner_email(
     let mut init = RequestInit::new();
     init.with_method(Method::Get).with_headers(headers);
     let request = Request::new_with_init(
-        &format!("https://api.clerk.com/v1/users/{owner_user_id}"),
+        &format!(
+            "{}/v1/users/{owner_user_id}",
+            config.clerk_api_base_url.trim_end_matches('/')
+        ),
         &init,
     )
     .map_err(|error| retryable(format!("Could not build Clerk request: {error}")))?;
@@ -284,8 +287,9 @@ async fn send_email(
         .with_body(Some(body.into()));
     let request = Request::new_with_init(
         &format!(
-            "https://api.cloudflare.com/client/v4/accounts/{}/email/sending/send",
-            config.cloudflare_account_id
+            "{}/{}/email/sending/send",
+            config.email_api_base_url.trim_end_matches('/'),
+            config.cloudflare_account_id,
         ),
         &init,
     )

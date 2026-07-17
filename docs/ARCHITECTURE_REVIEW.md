@@ -22,7 +22,7 @@ Browser / Widget / Merchant API / Nango webhook
  - StripeConnection            - authoritative session views
  - StripeCatalog               - expiry alarm
  - SQL event store             - SQL event store
- - SQL projections             - effect checkpoint
+ - SQL projections             - persisted effect ledger
  - WebSocket subscriptions     - WebSocket clients
  - persisted effect ledger
         |                       |
@@ -71,8 +71,8 @@ wire command
   -> persisted/process effects
 ```
 
-Organisation effects use a durable effect ledger. Session effects instead use one event-sequence
-checkpoint and execute several remote actions before advancing it.
+Both Durable Objects now derive persisted, independently retryable effects from committed events
+before performing cross-object or queue I/O.
 
 ## Executive summary
 
@@ -81,13 +81,14 @@ frozen agreement data, checked money arithmetic, role-specific views, and an app
 one-session-per-Durable-Object model. The Organisation effect ledger is particularly sound as a
 starting point.
 
-It is not yet production-safe around failure recovery. The most urgent issue is a correctness
-defect: a proposal can be accepted after the stored session deadline because participant commands
-do not check the deadline and expiry runs only after potentially failing external effects.
+The initial review found three urgent risks around session deadlines, coarse session-effect
+checkpointing, and authorization-sensitive Stripe decisions based on eventual projections. Those
+findings were remediated on 2026-07-17. Participant commands now enforce parsed absolute
+deadlines, Session alarms apply local expiry before external work, Session effects use the same
+persisted per-effect ledger pattern as Organisation effects, and integration resolution reads the
+current StripeConnection aggregate.
 
-The next risks are event-schema evolution, coarse session-effect checkpointing, permanently
-stalled recovery paths, and authorization-sensitive Stripe decisions based on eventually
-consistent projections.
+The highest remaining risks are event-schema evolution and permanently stalled recovery paths.
 
 No inherent nondeterministic replay was found in the current domain logic: time, identifiers, and
 external results are supplied to commands before events are emitted. No important dependence on
@@ -105,17 +106,17 @@ The recommended direction is incremental hardening, not a rewrite.
 
 **Severity:** Critical  
 **Type:** Correctness, commercial integrity
+**Status:** Resolved on 2026-07-17
 
-**Affected:** [`HaggleSession::ensure_open`](../apps/cloud/worker/src/haggle_session/domain.rs),
-[`Counter`](../apps/cloud/worker/src/haggle_session/domain.rs),
-[`Accept`](../apps/cloud/worker/src/haggle_session/domain.rs),
-[`Decline`](../apps/cloud/worker/src/haggle_session/domain.rs),
+**Affected:** [`HaggleSession::ensure_open_at`](../apps/cloud/worker/src/haggle_session/write_side/domain/haggle_session/aggregate.rs),
+[`Counter`](../apps/cloud/worker/src/haggle_session/write_side/domain/haggle_session/commands.rs),
+[`Accept`](../apps/cloud/worker/src/haggle_session/write_side/domain/haggle_session/commands.rs),
+[`Decline`](../apps/cloud/worker/src/haggle_session/write_side/domain/haggle_session/commands.rs),
 [`HaggleSessionDurableObject::alarm`](../apps/cloud/worker/src/haggle_session/mod.rs)
 
-**Evidence:** `ensure_open()` checks only `lifecycle == Active`. `Counter`, `Accept`, and `Decline`
-receive a server-generated `occurred_at` but never compare it with `initialization.expires_at`. The
-alarm calls `effects.dispatch()` before applying `Expire`; any queue or cross-object failure returns
-before expiry.
+**Original evidence:** `ensure_open()` checked only `lifecycle == Active`. `Counter`, `Accept`, and
+`Decline` received a server-generated `occurred_at` but never compared it with
+`initialization.expires_at`. The alarm called external effects before applying `Expire`.
 
 **Why it matters:** A delayed or repeatedly failing effect can leave the aggregate active past its
 deadline. A participant can then accept an expired proposal, producing a frozen agreement and
@@ -123,11 +124,12 @@ potentially a Checkout job. Cloudflare alarms are at-least-once but have only si
 retries, so the alarm cannot be treated as the source of time truth. See
 [Cloudflare alarm semantics](https://developers.cloudflare.com/durable-objects/api/alarms/).
 
-**Recommendation:** Add `ensure_active_at(occurred_at)` to every participant command. Prefer a
-typed timestamp over lexicographically compared strings. At application entry, apply `Expire`
-locally before handling a due participant command, and run local expiry before effect dispatch in
-the alarm. Add a regression test that attempts acceptance after the deadline while the effect
-dispatcher is failing.
+**Implemented:** `ensure_open_at` parses RFC 3339 timestamps and guards Counter, Accept, and
+Decline at the aggregate boundary. Expiry and resume deadlines use the same comparison instead of
+string ordering. A due participant command first persists the `Expired` transition and then
+returns a closed response; the alarm also applies local expiry before invoking the process manager.
+A regression test covers all three participant commands at the exact deadline using an equivalent
+non-UTC offset.
 
 ### 2. Stored events have no usable evolution strategy
 
@@ -137,7 +139,7 @@ dispatcher is failing.
 **Affected:** [`Event::event_version`](../packages/event-sourcing-rs/src/write_side/event.rs),
 [`aggregate_repository::fold`](../packages/event-sourcing-rs/src/write_side/aggregate_repository.rs),
 [`DomainEvent::envelope_from_row`](../apps/cloud/worker/src/organisation/domain_event.rs),
-[`HaggleSessionEvent`](../apps/cloud/worker/src/haggle_session/domain.rs)
+[`HaggleSessionEvent`](../apps/cloud/worker/src/haggle_session/write_side/domain/haggle_session/events.rs)
 
 **Evidence:**
 
@@ -169,15 +171,16 @@ into a permanent event schema.
 
 **Severity:** High  
 **Type:** Correctness, resilience
+**Status:** Resolved on 2026-07-17
 
-**Affected:** [`SessionEffects::dispatch`](../apps/cloud/worker/src/haggle_session/mod.rs),
-[`session_effect_checkpoint`](../apps/cloud/worker/src/haggle_session/mod.rs),
-[`publish_notifications`](../apps/cloud/worker/src/haggle_session/mod.rs),
+**Affected:** [`Session ProcessManager`](../apps/cloud/worker/src/haggle_session/write_side/process_manager/manager.rs),
+[`EffectLedger`](../apps/cloud/worker/src/haggle_session/write_side/process_manager/ledger.rs),
+[`SessionEffectExecutor`](../apps/cloud/worker/src/haggle_session/write_side/process_manager/executor.rs),
 [`send_email`](../apps/cloud/workflows/src/workflows/haggle_notification.rs)
 
-**Evidence:** For one event, the dispatcher can call Organisation twice, enqueue multiple
+**Original evidence:** For one event, the dispatcher could call Organisation twice, enqueue multiple
 notifications, enqueue Checkout, and only then save one sequence checkpoint. If a later operation
-fails, every earlier operation is repeated.
+failed, every earlier operation was repeated.
 
 The generated message and Stripe keys are stable, which is good. Organisation commands are largely
 idempotent and Stripe receives an idempotency key. Email delivery, however, has no local delivery
@@ -188,11 +191,15 @@ that header was found in the current
 **Why it matters:** Partial failure can produce duplicate email, repeated queue traffic,
 head-of-line blocking for later events, and the expiry defect described above.
 
-**Recommendation:** Reuse the Organisation process-manager pattern inside the Session DO. Derive
-one durable effect record per destination with a deterministic ID, atomically persist those records
-with the scan checkpoint, and dispatch each independently. Track attempts, next retry, last error,
-and completion. Email delivery should use a provider-supported idempotency contract or a durable
-send ledger based on the provider's returned message ID.
+**Implemented:** The Session DO now mirrors the Organisation process-manager structure. It derives
+one persisted row for each Organisation command, notification message, and commerce message, with
+stable idempotency keys and independent attempt, error, and completion state. Event scanning and
+effect dispatch are separate phases, completed effects are not repeated when another destination
+fails, and alarms reschedule while unprocessed event batches remain. Failed dispatches retain
+retryable ledger rows for the Durable Object alarm retry.
+
+The separate recommendation to establish a provider-supported email delivery idempotency contract
+remains open.
 
 ### 4. Projection, effect, and queue recovery can terminate permanently
 
@@ -237,12 +244,13 @@ version conditions. Preserve and formalize that with replay tests.
 
 **Severity:** High  
 **Type:** Correctness, security boundary
+**Status:** Resolved on 2026-07-17
 
 **Affected:** [`ResolveStripeConnectionForIntegration`](../apps/cloud/worker/src/organisation/read_side/query_handler.rs),
 [`resolve_stripe_binding`](../apps/cloud/workflows/src/workflows/haggle_checkout.rs),
 [`resolve_connection`](../apps/cloud/worker/src/ingress/api/routes/stripe_nango.rs)
 
-**Evidence:** The internal integration query reads `stripe_connection_repository`, which is a
+**Original evidence:** The internal integration query read `stripe_connection_repository`, a
 projected read model. Checkout then uses that response to decide whether a connection is active and
 still bound to the accepted account.
 
@@ -251,9 +259,10 @@ still bound to the accepted account.
 later reject the request, but the application invariant is supposed to be enforced before the
 external call.
 
-**Recommendation:** Add a strong internal query or application port backed by the
-`StripeConnection` aggregate. Use it for Checkout and Nango callback validation. Keep the
-projection for owner dashboards and lists, where eventual consistency is appropriate.
+**Implemented:** `ResolveStripeConnectionForIntegration` now loads the `StripeConnection`
+aggregate through the Organisation DO's aggregate repository and maps that authoritative state to
+the internal integration response. Checkout and Nango callback validation already use this query.
+Owner dashboards and lists remain projection-backed.
 
 ### 6. Idempotency and optimistic concurrency guarantees are inconsistent
 
@@ -262,7 +271,7 @@ projection for owner dashboards and lists, where eventual consistency is appropr
 
 **Affected:** [`CreateOffer`](../apps/cloud/worker/src/organisation/write_side/application/command_processors/offer.rs),
 [`SessionRequestCommandProcessor`](../apps/cloud/worker/src/organisation/write_side/application/command_processors/session_request.rs),
-[`processed_command_ids`](../apps/cloud/worker/src/haggle_session/domain.rs),
+[`processed_command_ids`](../apps/cloud/worker/src/haggle_session/write_side/domain/haggle_session/aggregate.rs),
 [`EventStoreTrait`](../packages/event-sourcing-rs/src/write_side/event_store.rs),
 [`CachedAggregateRepository::save`](../packages/event-sourcing-rs/src/write_side/aggregate_repository.rs)
 
@@ -295,8 +304,10 @@ rather than short-circuiting it.
 **Severity:** Medium  
 **Type:** Architecture, maintainability
 
+**Status:** Partially resolved on 2026-07-17
+
 **Affected:** [`cloud-core::lib`](../packages/cloud-core/src/lib.rs),
-[`haggle_session::domain`](../apps/cloud/worker/src/haggle_session/domain.rs),
+[`haggle_session::domain`](../apps/cloud/worker/src/haggle_session/write_side/domain/haggle_session/mod.rs),
 [`AuthError -> worker::Response`](../services/auth-service/src/domain/exceptions.rs), Stripe catalog
 domain commands/events
 
@@ -304,7 +315,7 @@ domain commands/events
 
 - `cloud-core` exports API commands, queries, queue jobs, realtime messages, domain values, and read
   models from one crate.
-- `HaggleSession` constructs `CustomerHaggleView`, `OwnerHaggleView`, and
+- `HaggleSession` originally constructed `CustomerHaggleView`, `OwnerHaggleView`, and
   `MerchantAgreementView` directly.
 - StripeCatalog domain events contain `StripeCatalogSyncJob`, a queue contract with
   integration-routing details.
@@ -313,10 +324,15 @@ domain commands/events
 **Why it matters:** Browser or queue schema changes can alter persisted event schemas and domain
 compilation. Domain testing requires more shared-contract knowledge than necessary.
 
+**Implemented:** Session commands, events, aggregate state, domain errors, application command
+processing, read-model mapping, HTTP routes, WebSockets, setup, infrastructure, and process
+management now have the same internal boundaries as the Organisation slice. Role-safe customer,
+owner, and merchant view construction moved from the aggregate into the read side. The aggregate
+and its tests no longer import Cloudflare Worker transport types.
+
 **Recommendation:** Start with modules rather than an immediate crate explosion:
 
 - separate domain types/events from HTTP, realtime, and queue contracts;
-- move role-safe view mapping into application/query mappers;
 - translate queue jobs from domain facts in the process manager;
 - move `AuthError` HTTP mapping into the API adapter.
 
@@ -360,20 +376,22 @@ protected contact record referenced by events.
 **Severity:** Medium  
 **Type:** Maintainability and operability; DO-splitting aspect is subjective
 
+**Status:** Session cohesion resolved on 2026-07-17; observability remains open
+
 The Organisation DO owns four aggregates, all read models, WebSocket publication, schema migration,
 projection driving, and process management. This creates operational coupling and a potential
 organisation-level hotspot, but the boundary is logically coherent: offers, Stripe configuration,
 and owner inboxes share organisation authority.
 
-The Session DO is the right aggregate boundary, but
-[`haggle_session/mod.rs`](../apps/cloud/worker/src/haggle_session/mod.rs) combines transport,
-authorization, command mapping, storage setup, effect dispatch, WebSockets, expiry, and response
-mapping.
+The Session DO remains the right aggregate boundary.
+[`haggle_session/mod.rs`](../apps/cloud/worker/src/haggle_session/mod.rs) is now a thin Durable
+Object lifecycle adapter. Transport, authorization, command processing, read mapping, storage
+setup, effect dispatch, and WebSockets are delegated to focused internal modules that mirror the
+Organisation slice.
 
-**Recommendation:** First split responsibilities into internal modules while retaining the same
-two DO classes. Measure per-organisation CPU, storage, alarm duration, and projection lag before
-extracting another DO. Catalog processing is the most likely future extraction candidate;
-negotiation sessions are already separated correctly.
+**Recommendation:** Retain the same two DO classes and measure per-organisation CPU, storage,
+alarm duration, and projection lag before extracting another DO. Catalog processing is the most
+likely future extraction candidate; negotiation sessions are already separated correctly.
 
 Tracing has request/batch IDs, but they do not propagate through event metadata, effect records,
 queue jobs, and result commands. Add structured `command_id`, `aggregate_id`, `event_sequence`,
@@ -402,22 +420,23 @@ Missing high-value tests are:
 - ambiguous CreateOffer retry;
 - disconnect committed before Checkout binding resolution.
 
-No product source files were modified as part of the review.
+The original review was read-only. The resolved status annotations above describe the later
+implementation requested from that review.
 
 ## Phased remediation plan
 
 ### Phase 0: correctness guardrails
 
-- Enforce deadlines inside every participant command.
-- Expire locally before dispatching effects.
-- Change Checkout integration resolution to an aggregate-backed strong read.
+- [x] Enforce deadlines inside every participant command.
+- [x] Expire locally before dispatching effects.
+- [x] Change Checkout integration resolution to an aggregate-backed strong read.
 - Add proposal-count limits.
 - Stop logging full command payloads.
 - Repair Worker/auth integration-test dependencies and the clippy failure.
 
 ### Phase 1: durable recovery
 
-- Replace the Session sequence checkpoint with a per-effect outbox.
+- [x] Replace the Session sequence checkpoint with a per-effect outbox.
 - Add commerce and notification DLQs with consumers.
 - Add projector reset/rebuild and effect replay operations.
 - Ensure alarms explicitly reschedule while recoverable work remains.

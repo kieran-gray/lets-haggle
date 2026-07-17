@@ -1,0 +1,55 @@
+{
+  "$schema": "../../../node_modules/wrangler/config-schema.json",
+  "name": "lets-haggle-workflows-worker-demo",
+  "main": "build/worker/shim.mjs",
+  "compatibility_date": "2026-06-05",
+  "compatibility_flags": ["nodejs_compat"],
+  "dev": {
+    "ip": "127.0.0.1",
+    "port": 8002,
+  },
+  "workers_dev": false,
+  "vars": {
+    "CLERK_SECRET_KEY": "local-demo-clerk-secret",
+    "CLOUDFLARE_ACCOUNT_ID": "local-demo-account",
+    "CLOUDFLARE_EMAIL_API_TOKEN": "local-demo-email-token",
+    "CLOUDFLARE_EMAIL_API_BASE_URL": "http://127.0.0.1:8790/cloudflare/client/v4/accounts",
+    "CLERK_API_BASE_URL": "http://127.0.0.1:8790/clerk",
+    "HAGGLE_CONTACT_ENCRYPTION_SECRET": "local-demo-contact-encryption-secret",
+    "HAGGLE_CUSTOMER_URL": "http://localhost:8788",
+    "HAGGLE_EMAIL_FROM": "Lets Haggle Demo <demo@northline.local>",
+    "HAGGLE_OWNER_URL": "http://localhost:4321",
+    "NANGO_SECRET_KEY": "local-demo-nango-secret",
+    "NANGO_API_BASE_URL": "http://127.0.0.1:8790/nango",
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "ORGANISATION",
+        "class_name": "Organisation",
+        "script_name": "lets-haggle-cloud-worker-demo",
+      },
+      {
+        "name": "HAGGLE_SESSION",
+        "class_name": "HaggleSessionDurableObject",
+        "script_name": "lets-haggle-cloud-worker-demo",
+      },
+    ],
+  },
+  "queues": {
+    "consumers": [
+      {
+        "queue": "lets-haggle-commerce-queue-demo",
+        "max_batch_size": 10,
+        "max_batch_timeout": 1,
+        "max_retries": 3,
+      },
+      {
+        "queue": "lets-haggle-notification-queue-demo",
+        "max_batch_size": 10,
+        "max_batch_timeout": 1,
+        "max_retries": 3,
+      },
+    ],
+  },
+}

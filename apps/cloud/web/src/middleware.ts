@@ -41,6 +41,7 @@ const isOnboardingRoute = createRouteMatcher(["/onboarding(.*)"]);
 const isNangoWebhook = createRouteMatcher(["/api/v1/stripe/nango/webhook"]);
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+const LOCAL_DEMO = import.meta.env.PUBLIC_LH_DEMO === "true";
 
 const sameOriginApi = defineMiddleware(async (context, next) => {
   const { request } = context;
@@ -73,6 +74,30 @@ const clerk = clerkMiddleware((auth, context) => {
   if (!orgId && !isOnboardingRoute(context.request)) {
     return context.redirect(routes.onboarding);
   }
+});
+
+const demoOwner = defineMiddleware(async (context, next) => {
+  const scenario =
+    context.cookies.get("lh-demo-scenario")?.value === "setup"
+      ? "setup"
+      : "ready";
+  const organisationId =
+    scenario === "setup" ? "org_demo_setup" : "org_demo_northline";
+  const token = scenario === "setup" ? "demo-setup-token" : "demo-ready-token";
+  const auth = {
+    userId: "user_demo_owner",
+    orgId: organisationId,
+    orgName:
+      scenario === "setup" ? "Northline Studio Setup" : "Northline Studio",
+    orgSlug: organisationId,
+    orgRole: "org:admin",
+    sessionId: `session_demo_${scenario}`,
+    getToken: async () => token,
+    has: () => true,
+    redirectToSignIn: () => context.redirect(routes.home),
+  };
+  Object.assign(context.locals, { auth: () => auth });
+  return next();
 });
 
 const stripeSetupRouting = defineMiddleware(async (context, next) => {
@@ -117,6 +142,6 @@ const stripeSetupRouting = defineMiddleware(async (context, next) => {
 export const onRequest = sequence(
   securityHeaders,
   sameOriginApi,
-  clerk,
+  LOCAL_DEMO ? demoOwner : clerk,
   stripeSetupRouting,
 );
