@@ -1,5 +1,9 @@
 # SearchCrucible copy-and-carve plan
 
+> Historical migration record. The repository shape and initial surfaces below
+> describe the copy-and-carve starting point. Current product and Stripe decisions
+> live in `MVP_PLAN.md`, `UI_SCREEN_PLAN.md`, and `STRIPE_INTEGRATION.md`.
+
 ## Rule of the migration
 
 Copy first, prove the copied baseline, then carve. Do not re-create tested

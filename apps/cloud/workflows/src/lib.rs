@@ -8,9 +8,10 @@ use uuid::Uuid;
 use worker::{Context, Env, MessageBatch, MessageExt, Request, Response, Result, event};
 
 use crate::observability::setup_observability;
-use crate::workflows::config::{CheckoutConfig, NotificationConfig};
+use crate::workflows::config::{NangoConfig, NotificationConfig};
 use crate::workflows::haggle_checkout::consume as consume_haggle_checkout;
 use crate::workflows::haggle_notification::consume as consume_haggle_notification;
+use crate::workflows::stripe_catalog::consume as consume_stripe_catalog;
 
 #[event(start)]
 fn start() {
@@ -36,9 +37,7 @@ pub async fn main(
     async move {
         let queue = message_batch.queue();
         if queue.starts_with("lets-haggle-commerce-queue") {
-            let config = CheckoutConfig::from_env(&env)
-                .map_err(|error| worker::Error::RustError(error.to_string()))?;
-            consume_commerce(message_batch, &env, &config).await?;
+            consume_commerce(message_batch, &env).await?;
         } else if queue.starts_with("lets-haggle-notification-queue") {
             let config = NotificationConfig::from_env(&env)
                 .map_err(|error| worker::Error::RustError(error.to_string()))?;
@@ -52,11 +51,7 @@ pub async fn main(
     .await
 }
 
-async fn consume_commerce(
-    batch: MessageBatch<serde_json::Value>,
-    env: &Env,
-    config: &CheckoutConfig,
-) -> Result<()> {
+async fn consume_commerce(batch: MessageBatch<serde_json::Value>, env: &Env) -> Result<()> {
     for message in batch.messages()? {
         let job: CommerceQueueMessage = match serde_json::from_value(message.body().clone()) {
             Ok(job) => job,
@@ -66,16 +61,36 @@ async fn consume_commerce(
                 continue;
             }
         };
-        let CommerceQueueMessage::PrepareStripeCheckout(job) = job;
-        match consume_haggle_checkout(env, config, &job).await {
-            Ok(()) => message.ack(),
-            Err(error) if error.is_retryable() => {
-                error!(%error, "Checkout preparation will be retried");
-                message.retry();
+        match job {
+            CommerceQueueMessage::PrepareStripeCheckout(job) => {
+                let config = NangoConfig::from_env(env)
+                    .map_err(|error| worker::Error::RustError(error.to_string()))?;
+                match consume_haggle_checkout(env, &config, &job).await {
+                    Ok(()) => message.ack(),
+                    Err(error) if error.is_retryable() => {
+                        error!(%error, "Checkout preparation will be retried");
+                        message.retry();
+                    }
+                    Err(error) => {
+                        error!(%error, reason_code = error.reason_code().unwrap_or("checkout_configuration"), "Checkout preparation needs merchant attention");
+                        message.ack();
+                    }
+                }
             }
-            Err(error) => {
-                error!(%error, reason_code = error.reason_code().unwrap_or("checkout_configuration"), "Checkout preparation needs merchant attention");
-                message.ack();
+            CommerceQueueMessage::SynchronizeStripeCatalog(job) => {
+                let config = NangoConfig::from_env(env)
+                    .map_err(|error| worker::Error::RustError(error.to_string()))?;
+                match consume_stripe_catalog(env, &config, &job).await {
+                    Ok(()) => message.ack(),
+                    Err(error) if error.is_retryable() => {
+                        error!(%error, "Stripe catalog synchronization will be retried");
+                        message.retry();
+                    }
+                    Err(error) => {
+                        error!(%error, reason_code = error.reason_code().unwrap_or("catalog_unavailable"), "Stripe catalog synchronization needs attention");
+                        message.ack();
+                    }
+                }
             }
         }
     }

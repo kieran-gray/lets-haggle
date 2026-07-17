@@ -195,6 +195,7 @@ mod tests {
             billing_interval: Some(BillingInterval::Month),
             checkout: OfferCheckoutConfiguration {
                 mode: OfferCheckoutMode::MerchantManaged,
+                stripe_connection_id: None,
                 stripe_connected_account_id: None,
                 success_url: None,
                 cancel_url: None,

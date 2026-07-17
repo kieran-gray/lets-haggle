@@ -1,7 +1,8 @@
 use std::fmt;
 
 use lets_haggle_cloud_core::{
-    ApiCommand, BillingInterval, BillingMode, HaggleSessionCommand, StripeCheckoutJob,
+    ApiCommand, ApiQuery, BillingInterval, BillingMode, HaggleSessionCommand, StripeCheckoutJob,
+    StripeConnectionQuery, StripeConnectionState,
 };
 use lets_haggle_workers_shared::{
     User,
@@ -10,9 +11,24 @@ use lets_haggle_workers_shared::{
         StripeError, WorkerStripeClient,
     },
 };
+use serde::Deserialize;
 use worker::Env;
 
-use super::config::CheckoutConfig;
+use super::config::NangoConfig;
+
+#[derive(Deserialize)]
+struct CheckoutStripeConnection {
+    stripe_connection_id: uuid::Uuid,
+    state: StripeConnectionState,
+    provider_config_key: Option<String>,
+    nango_connection_id: Option<String>,
+    stripe_account_id: Option<String>,
+}
+
+struct CheckoutStripeBinding {
+    provider_config_key: String,
+    nango_connection_id: String,
+}
 
 #[derive(Debug)]
 pub enum CheckoutError {
@@ -48,7 +64,7 @@ impl fmt::Display for CheckoutError {
 
 pub async fn consume(
     env: &Env,
-    config: &CheckoutConfig,
+    config: &NangoConfig,
     job: &StripeCheckoutJob,
 ) -> Result<(), CheckoutError> {
     let request = match checkout_request(job) {
@@ -59,8 +75,25 @@ pub async fn consume(
             return Err(error);
         }
     };
-    let stripe = WorkerStripeClient::new(config.stripe_secret_key.clone());
-    match stripe.create_connected_checkout(&request).await {
+    let binding = match resolve_stripe_binding(env, job).await {
+        Ok(binding) => binding,
+        Err(error @ CheckoutError::Retryable(_)) => return Err(error),
+        Err(error @ CheckoutError::Terminal { .. }) => {
+            record_attention(
+                env,
+                job,
+                error.reason_code().unwrap_or("checkout_connection"),
+            )
+            .await?;
+            return Err(error);
+        }
+    };
+    let stripe = WorkerStripeClient::new(
+        config.secret_key.clone(),
+        binding.provider_config_key,
+        binding.nango_connection_id,
+    );
+    match stripe.create_checkout(&request).await {
         Ok(session) => {
             let checkout_url = session
                 .url
@@ -87,7 +120,8 @@ pub async fn consume(
 }
 
 fn checkout_request(job: &StripeCheckoutJob) -> Result<ConnectedCheckoutRequest, CheckoutError> {
-    if !job.connected_account_id.starts_with("acct_")
+    if job.stripe_connection_id.is_nil()
+        || !job.connected_account_id.starts_with("acct_")
         || job.currency.len() != 3
         || !job.currency.bytes().all(|byte| byte.is_ascii_lowercase())
         || job.line_items.is_empty()
@@ -133,7 +167,6 @@ fn checkout_request(job: &StripeCheckoutJob) -> Result<ConnectedCheckoutRequest,
         })
         .collect::<Result<Vec<_>, CheckoutError>>()?;
     Ok(ConnectedCheckoutRequest {
-        connected_account_id: job.connected_account_id.clone(),
         mode: match job.billing_mode {
             BillingMode::OneTime => "payment",
             BillingMode::Subscription => "subscription",
@@ -152,6 +185,83 @@ fn checkout_request(job: &StripeCheckoutJob) -> Result<ConnectedCheckoutRequest,
             ("haggle_session_id".into(), job.session_id.clone()),
         ],
         idempotency_key: job.idempotency_key.clone(),
+    })
+}
+
+async fn resolve_stripe_binding(
+    env: &Env,
+    job: &StripeCheckoutJob,
+) -> Result<CheckoutStripeBinding, CheckoutError> {
+    let organisation_namespace = env
+        .durable_object("ORGANISATION")
+        .map_err(|error| retryable(format!("Organisation binding is unavailable: {error}")))?;
+    let session_namespace = env
+        .durable_object("HAGGLE_SESSION")
+        .map_err(|error| retryable(format!("Session binding is unavailable: {error}")))?;
+    let client = DurableObjectCQRSClient::create(organisation_namespace, session_namespace);
+    let query = ApiQuery::StripeConnection(
+        StripeConnectionQuery::ResolveStripeConnectionForIntegration {
+            organisation_id: job.organisation_id.clone(),
+            stripe_connection_id: job.stripe_connection_id,
+        },
+    );
+    let mut response = client
+        .send_query_with_body(
+            DoNamespace::Org,
+            &job.organisation_id,
+            query,
+            &User::internal("haggle-checkout"),
+            "/api/query",
+        )
+        .await
+        .map_err(|error| retryable(format!("Stripe connection could not be resolved: {error}")))?;
+    let status = response.status_code();
+    if status >= 500 {
+        return Err(retryable(format!(
+            "Stripe connection resolution returned {status}"
+        )));
+    }
+    if !(200..300).contains(&status) {
+        return Err(terminal(
+            "The Stripe connection is unavailable",
+            "checkout_connection",
+        ));
+    }
+    let connection: Option<CheckoutStripeConnection> = response.json().await.map_err(|error| {
+        retryable(format!(
+            "Stripe connection response could not be decoded: {error}"
+        ))
+    })?;
+    let connection = connection.ok_or_else(|| {
+        terminal(
+            "The Stripe connection is unavailable",
+            "checkout_connection",
+        )
+    })?;
+    if connection.stripe_connection_id != job.stripe_connection_id
+        || connection.state != StripeConnectionState::Active
+        || connection.stripe_account_id.as_deref() != Some(job.connected_account_id.as_str())
+    {
+        return Err(terminal(
+            "The Stripe connection no longer matches the accepted agreement",
+            "checkout_connection",
+        ));
+    }
+    let nango_connection_id = connection.nango_connection_id.ok_or_else(|| {
+        terminal(
+            "The Stripe authorization is unavailable",
+            "checkout_authorization",
+        )
+    })?;
+    let provider_config_key = connection.provider_config_key.ok_or_else(|| {
+        terminal(
+            "The Stripe authorization integration is unavailable",
+            "checkout_authorization",
+        )
+    })?;
+    Ok(CheckoutStripeBinding {
+        provider_config_key,
+        nango_connection_id,
     })
 }
 
@@ -225,6 +335,9 @@ async fn record(
 
 fn stripe_reason(error: &StripeError) -> &'static str {
     match error {
+        StripeError::ApiResponse {
+            status: 401 | 403, ..
+        } => "checkout_authorization",
         StripeError::MissingUrl | StripeError::InvalidResponse(_) => "checkout_response",
         _ => "checkout_configuration",
     }
@@ -254,6 +367,7 @@ mod tests {
             agreement_id: "agr.hgl_1.2".into(),
             agreement_version: 2,
             terms_hash: "terms_hash".into(),
+            stripe_connection_id: uuid::Uuid::now_v7(),
             connected_account_id: "acct_123".into(),
             billing_mode: BillingMode::OneTime,
             billing_interval: None,
@@ -274,7 +388,6 @@ mod tests {
     #[test]
     fn builds_direct_checkout_from_the_frozen_job() {
         let request = checkout_request(&job()).expect("checkout request");
-        assert_eq!(request.connected_account_id, "acct_123");
         assert_eq!(request.mode, "payment");
         assert_eq!(request.line_items[0].unit_amount, 8_200);
         assert_eq!(request.metadata[0].0, "haggle_agreement_id");

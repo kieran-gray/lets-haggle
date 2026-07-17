@@ -7,7 +7,10 @@ use tracing::error;
 
 use crate::organisation::{
     authorization::DenyReason,
-    write_side::domain::{offer::OfferDomainError, session_request::SessionRequestDomainError},
+    write_side::domain::{
+        offer::OfferDomainError, session_request::SessionRequestDomainError,
+        stripe_catalog::StripeCatalogDomainError, stripe_connection::StripeConnectionDomainError,
+    },
 };
 
 #[derive(Debug)]
@@ -74,6 +77,11 @@ domain_error!(
     SessionRequestDomainError,
     SessionRequestDomainError::NotFound
 );
+domain_error!(
+    StripeConnectionDomainError,
+    StripeConnectionDomainError::NotFound
+);
+domain_error!(StripeCatalogDomainError, StripeCatalogDomainError::NotFound);
 
 impl From<serde_json::Error> for AppError {
     fn from(error: serde_json::Error) -> Self {

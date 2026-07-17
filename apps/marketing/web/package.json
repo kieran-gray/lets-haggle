@@ -7,13 +7,17 @@
 		"dev": "astro dev --host 0.0.0.0",
 		"build": "node scripts/generate-og.mjs && astro check && astro build",
 		"og": "node scripts/generate-og.mjs",
+		"preview": "npm run build && wrangler dev",
 		"astro": "astro",
 		"typecheck": "tsc --project tsconfig.json --noEmit",
 		"format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,md,astro,css}\"",
-		"format:check": "prettier --check \"**/*.{ts,tsx,js,jsx,json,md,astro,css}\""
+		"format:check": "prettier --check \"**/*.{ts,tsx,js,jsx,json,md,astro,css}\"",
+		"deploy": "npm run build && wrangler deploy",
+		"cf-typegen": "wrangler types"
 	},
 	"dependencies": {
 		"@astrojs/check": "^0.9.9",
+		"@astrojs/cloudflare": "^13.7.0",
 		"@resvg/resvg-js": "^2.6.2",
 		"astro": "^6.4.8",
 		"satori": "^0.26.0",

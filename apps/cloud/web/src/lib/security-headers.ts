@@ -20,8 +20,8 @@ const CONTENT_SECURITY_POLICY = [
   "font-src 'self' data: https://fonts.gstatic.com",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "script-src 'self' 'unsafe-inline' https://*.clerk.accounts.dev https://challenges.cloudflare.com",
-  "connect-src 'self' https://*.clerk.accounts.dev https://clerk-telemetry.com wss:",
-  "frame-src 'self' https://*.clerk.accounts.dev https://challenges.cloudflare.com",
+  "connect-src 'self' https://*.clerk.accounts.dev https://clerk-telemetry.com https://api.nango.dev wss://api.nango.dev wss:",
+  "frame-src 'self' https://*.clerk.accounts.dev https://challenges.cloudflare.com https://connect.nango.dev",
   "worker-src 'self' blob:",
   "manifest-src 'self'",
 ].join("; ");

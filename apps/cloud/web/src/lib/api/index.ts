@@ -2,7 +2,7 @@ import type { ActiveOrg, AuthLike } from "./types";
 
 export * from "./types";
 export type { BackendContext } from "./backend";
-export { backendHeaders, backendOrigin } from "./backend";
+export { backendHeaders, backendOrigin, runSpecServer } from "./backend";
 
 export const api = {
   organisations: {

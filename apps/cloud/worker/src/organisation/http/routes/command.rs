@@ -36,6 +36,18 @@ pub async fn handle_command(
                 .session_request_command_processor
                 .handle_command(command, user),
         ),
+        ApiCommand::StripeCatalog(command) => ApiResult::from_json_result(
+            ctx.data
+                .write_model()
+                .stripe_catalog_command_processor
+                .handle_command(command, user),
+        ),
+        ApiCommand::StripeConnection(command) => ApiResult::from_json_result(
+            ctx.data
+                .write_model()
+                .stripe_connection_command_processor
+                .handle_command(command, user),
+        ),
         ApiCommand::HaggleSession(_) => {
             return Response::error("Haggle commands belong to the Session", 400);
         }

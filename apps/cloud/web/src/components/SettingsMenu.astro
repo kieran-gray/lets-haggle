@@ -1,0 +1,63 @@
+---
+import Icon from "@/components/Icon.astro";
+
+interface Props {
+  stripeHref: string;
+  active?: boolean;
+}
+
+const { stripeHref, active = false } = Astro.props;
+---
+
+<div class="w-full">
+  <ul class="menu menu-sm w-full gap-1.5 py-2">
+    <li>
+      <button
+        type="button"
+        popovertarget="settings-menu"
+        style="anchor-name:--settings-menu"
+        aria-label="Settings"
+        data-tip="Settings"
+        data-settings-trigger
+        data-settings-prefix="/settings"
+        class:list={[
+          "is-drawer-close:tooltip is-drawer-close:tooltip-right py-2.5",
+          active && "active",
+        ]}
+      >
+        <Icon name="settings" class="size-5 shrink-0" />
+        <span class="is-drawer-close:hidden">Settings</span>
+        <Icon
+          name="chevron-up"
+          class="is-drawer-close:hidden ml-auto size-4 shrink-0 opacity-40"
+        />
+      </button>
+    </li>
+  </ul>
+
+  <div
+    popover
+    id="settings-menu"
+    style="position-anchor:--settings-menu"
+    class="dropdown bg-base-100 border-base-300 rounded-box mb-1 w-56 border p-1.5 shadow-lg"
+  >
+    <p
+      class="text-base-content/40 px-2 py-1.5 text-[10px] font-semibold tracking-wider uppercase"
+    >
+      Organisation
+    </p>
+    <ul class="menu menu-sm w-full gap-0.5 p-0">
+      <li>
+        <a
+          href={stripeHref}
+          data-nav-link
+          data-nav-exact
+          class:list={["flex items-center gap-2.5 py-2", active && "active"]}
+        >
+          <Icon name="connections" class="size-4 shrink-0" />
+          <span>Stripe connection</span>
+        </a>
+      </li>
+    </ul>
+  </div>
+</div>

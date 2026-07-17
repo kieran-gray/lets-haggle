@@ -30,7 +30,8 @@ Step 0 completed on 2026-07-16.
 Status: Complete
 
 - [x] Replace visible product naming and page metadata in the judge path.
-- [x] Replace the copied RAG navigation with Haggles, Offers, Catalog, and Settings.
+- [x] Replace the copied RAG navigation with Home, Haggles, and Offers plus an
+      organisation Settings menu.
 - [x] Establish Lets Haggle theme tokens and the Deal Spine visual signature.
 - [x] Retain Clerk sign-in, onboarding, organization selection, islands, and runtime providers.
 - [x] Center the copied widget surface and remove chat-first presentation from its start state.
@@ -99,31 +100,43 @@ visual checks cover the live customer negotiation surface.
 
 Status: In progress
 
-- [x] Confirm the direct-charge Checkout, merchant payment ownership, idempotency, agreement API, and UI requirements.
+- [x] Confirm Stripe App OAuth, merchant payment ownership, idempotency, agreement API, and UI requirements.
 - [x] Extend the shared Stripe client, frozen Checkout job, and merchant agreement contracts.
 - [x] Add the Session Checkout preparation, ready, handoff, and attention lifecycle.
-- [x] Create direct-charge Checkout in Workflows with stable internal and Stripe idempotency keys.
+- [x] Create merchant-account Checkout through Nango with stable internal and Stripe idempotency keys.
 - [x] Expose the immutable agreement through a merchant-scoped authenticated endpoint.
 - [x] Connect customer and owner Checkout preparation, ready, handed-off, and attention states.
+- [x] Add Stripe App OAuth authorization and signed Nango lifecycle callbacks.
+- [x] Synchronize Product and Price snapshots on authorization and owner refresh.
+- [x] Replace raw Stripe identifiers with server-resolved account and catalog selection.
+- [x] Make Product and Price the first Offer decision and derive Stripe-owned details atomically.
+- [x] Route frozen Checkout form requests and idempotency headers through Nango.
 - [ ] Verify duplicate jobs and button presses produce one logical Checkout and both integration modes reproduce the exact agreement.
 
 The first Phase 4 vertical slice is implemented and locally verified. Offer
 activation now requires an explicit Checkout mode. Stripe-hosted offers freeze the
 connected account, Product references, negotiated minor amounts, merchant return
 routes, agreement identity, and one stable Checkout attempt into a commerce job.
-Workflows creates direct-charge Checkout with inline `price_data` and reports only
-ready or attention state back to the Session DO. Merchant-managed offers stop at
-the same immutable agreement without creating Checkout.
+Workflows resolves the current Nango binding, verifies it still points at the
+frozen merchant account, creates Checkout with inline `price_data`, and reports
+only ready or attention state back to the Session DO. Merchant-managed offers
+stop at the same immutable agreement without creating Checkout.
 
 The customer widget and owner desk expose the sealed total, agreement identity,
 terms hash, and role-safe Checkout state without claiming payment. A
 merchant-scoped bearer credential can retrieve the exact agreement manifest, with
 missing, wrong, and cross-organisation access sharing the same not-found response.
 
-The phase remains open for the pre-connected catalog reader and selector, followed
-by a Stripe test-mode exercise that deliberately repeats the same queue job. The
-MVP can use a deployment-configured connected demo account instead of self-serve
-Connect onboarding, as allowed by the detailed Phase 4 plan.
+The Nango Stripe App authorization flow, synchronized Product and Price catalog,
+owner selector, server-side snapshot resolution, and Nango Checkout transport are
+implemented. The phase remains open only for a credentialed Stripe sandbox
+exercise that deliberately repeats the same queue job and proves one logical
+Checkout for one-time and recurring agreements. Activation remains a trusted
+callback-only transition, and reauthorization cannot switch the verified Stripe
+account. New Offer creation now starts from the imported Product and Price. That
+first choice derives the Offer name when blank, currency, cadence, immutable
+amount, policy bounds, and connection before the merchant configures
+negotiability.
 
 ## Goal
 
@@ -205,7 +218,8 @@ Do not replace these with new frameworks during the hackathon.
 - optimistic session version and command idempotency
 - hibernatable WebSockets
 - customer resume, owner notification, and Checkout queues
-- minimal Connect lifecycle and catalog webhook verification
+- signed Nango authorization lifecycle verification and explicit Stripe catalog
+  synchronization
 - merchant-scoped immutable agreement API
 - structured demo diagnostics
 
@@ -252,8 +266,10 @@ not mysterious consequences of the copy.
 - Retain Clerk sign-in, onboarding, organization routing, islands, feedback states,
   query provider, and websocket runtime.
 - Remove dashboard navigation to RAG screens before removing their backing code.
-- Create only Haggles, Offers, Catalog, and Settings navigation. Keep Install
-  within an offer.
+- Create Home, Haggles, and Offers as primary navigation. Home owns the
+  non-dismissable first Stripe connection and catalog-import requirement.
+  Keep later organisation-wide Stripe maintenance in Settings and Offer-specific
+  setup inside an Offer.
 - Center the copied widget panel and establish the mirrored offer-table signature.
 
 Exit when there are no visible SearchCrucible strings or dead navigation in the
@@ -292,10 +308,15 @@ reconnecting.
 
 ### 4. Add Stripe Checkout and agreement handoff
 
-- Extend the copied Stripe HTTP client with `Stripe-Account`, connected catalog
-  reads, and inline Checkout `price_data`.
-- Reuse the webhook signature verifier only for connected-account lifecycle and
-  catalog freshness. Merchant payment events remain outside Lets Haggle state.
+- Install a Stripe App into the merchant's existing account with OAuth 2.0
+  through Nango.
+- Synchronize the merchant's Products and Prices after authorization and whenever
+  an owner requests a refresh.
+- Adapt the copied Stripe HTTP client to use the Nango proxy and merchant OAuth
+  credentials, with inline Checkout `price_data`.
+- Accept only Nango's signed authorization lifecycle callback. Catalog freshness
+  comes from explicit synchronization, and merchant payment events remain outside
+  Lets Haggle state.
 - Create Checkout in the Workflows Worker from the frozen agreement only.
 - Store Stripe and internal idempotency keys.
 - Put only opaque agreement identity, version, and terms hash in Stripe metadata.
@@ -303,8 +324,8 @@ reconnecting.
   can use Lets Haggle Checkout or build its own payment flow.
 - Stop Lets Haggle state at Checkout ready or handed off. The merchant owns payment
   webhooks, fulfilment, refunds, disputes, and subscription lifecycle.
-- Use a pre-connected test merchant for the demo if self-serve Connect onboarding
-  threatens the core vertical slice.
+- Keep OAuth credentials in Nango and store only the verified account and Nango
+  connection identifiers in Organisation state.
 
 Exit when repeated queue jobs and button presses still create one logical Checkout,
 the merchant can retrieve the exact accepted agreement, and no redirect or browser

@@ -1,4 +1,5 @@
 use serde::{Deserialize, Serialize};
+use uuid::Uuid;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -32,6 +33,7 @@ pub enum OfferCheckoutMode {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct OfferCheckoutConfiguration {
     pub mode: OfferCheckoutMode,
+    pub stripe_connection_id: Option<Uuid>,
     pub stripe_connected_account_id: Option<String>,
     pub success_url: Option<String>,
     pub cancel_url: Option<String>,
@@ -40,6 +42,7 @@ pub struct OfferCheckoutConfiguration {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct OfferCatalogItemSnapshot {
     pub item_id: String,
+    pub stripe_catalog_price_id: Option<Uuid>,
     pub stripe_product_id: Option<String>,
     pub stripe_price_id: Option<String>,
     pub name: String,

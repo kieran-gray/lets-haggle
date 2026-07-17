@@ -1,6 +1,6 @@
 export const offerStages = [
-  { label: "Payment", short: "Payment" },
-  { label: "Package", short: "Package" },
+  { label: "Product", short: "Product" },
+  { label: "Offer details", short: "Details" },
   { label: "Flexibility", short: "Flexibility" },
   { label: "Customer access", short: "Access" },
   { label: "Review", short: "Review" },

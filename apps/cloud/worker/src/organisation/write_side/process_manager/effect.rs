@@ -1,4 +1,4 @@
-use lets_haggle_cloud_core::SessionInitialization;
+use lets_haggle_cloud_core::{SessionInitialization, StripeCatalogSyncJob};
 use serde::{Deserialize, Serialize};
 
 use crate::organisation::write_side::process_manager::IdempotencyKey;
@@ -9,12 +9,19 @@ pub enum Effect {
         initialization: Box<SessionInitialization>,
         idempotency_key: IdempotencyKey,
     },
+    SynchronizeStripeCatalog {
+        job: StripeCatalogSyncJob,
+        idempotency_key: IdempotencyKey,
+    },
 }
 
 impl Effect {
     pub fn idempotency_key(&self) -> &IdempotencyKey {
         match self {
             Self::InitializeHaggleSession {
+                idempotency_key, ..
+            }
+            | Self::SynchronizeStripeCatalog {
                 idempotency_key, ..
             } => idempotency_key,
         }

@@ -14,6 +14,61 @@ export interface ActiveOrg {
   capabilities: string[];
 }
 
+export type StripeEnvironment = "sandbox" | "live";
+export type StripeConnectionState =
+  "pending" | "active" | "auth_error" | "disconnected";
+export type StripeCatalogState = "syncing" | "ready" | "attention";
+
+export interface StripeCatalogSummary {
+  state: StripeCatalogState;
+  product_count: number;
+  price_count: number;
+  eligible_price_count: number;
+  last_synced_at: string | null;
+  last_error_code: string | null;
+}
+
+export interface StripeConnection {
+  stripe_connection_id: string;
+  organisation_id: string;
+  environment: StripeEnvironment;
+  state: StripeConnectionState;
+  stripe_account_id: string | null;
+  display_name: string | null;
+  last_error_code: string | null;
+  created_at: string;
+  updated_at: string;
+  catalog: StripeCatalogSummary | null;
+}
+
+export interface StripeCatalogProduct {
+  catalog_product_id: string;
+  name: string;
+  description: string | null;
+  active: boolean;
+}
+
+export interface StripeCatalogPrice {
+  catalog_price_id: string;
+  catalog_product_id: string;
+  active: boolean;
+  currency: string;
+  unit_amount: number | null;
+  price_type: "one_time" | "recurring";
+  recurring_interval: string | null;
+  recurring_interval_count: number | null;
+}
+
+export interface StripeCatalog {
+  stripe_catalog_id: string;
+  stripe_connection_id: string;
+  state: StripeCatalogState;
+  products: StripeCatalogProduct[];
+  prices: StripeCatalogPrice[];
+  last_synced_at: string | null;
+  last_error_code: string | null;
+}
+
 export type OfferLifecycle = "draft" | "active" | "paused";
 export type OfferBillingMode = "one_time" | "subscription";
 export type OfferBillingInterval = "month" | "year";
@@ -21,6 +76,7 @@ export type OfferCheckoutMode = "stripe_hosted" | "merchant_managed";
 
 export interface OfferCatalogItemSnapshot {
   item_id: string;
+  stripe_catalog_price_id: string | null;
   stripe_product_id: string | null;
   stripe_price_id: string | null;
   name: string;
@@ -58,6 +114,7 @@ export interface OfferConfiguration {
   billing_interval: OfferBillingInterval | null;
   checkout: {
     mode: OfferCheckoutMode;
+    stripe_connection_id: string | null;
     stripe_connected_account_id: string | null;
     success_url: string | null;
     cancel_url: string | null;
@@ -81,6 +138,12 @@ export interface Offer {
   baseline_total: number;
   created_at: string;
   updated_at: string;
+}
+
+export interface OfferWorkbenchReadModel {
+  offer: Offer | null;
+  stripe_connections: StripeConnection[];
+  stripe_catalogs: StripeCatalog[];
 }
 
 export type HaggleLifecycle = "active" | "agreed" | "declined" | "expired";

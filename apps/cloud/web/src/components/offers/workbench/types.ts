@@ -2,6 +2,8 @@ import type {
   OfferCatalogItemSnapshot,
   OfferConfiguration,
   OfferItemPolicy,
+  StripeCatalogPrice,
+  StripeCatalogProduct,
 } from "@/lib/api";
 
 export type ChangeConfiguration = (next: OfferConfiguration) => void;
@@ -12,4 +14,9 @@ export type UpdateItem = (
 export type UpdatePolicy = (
   index: number,
   patch: Partial<OfferItemPolicy>,
+) => void;
+export type SelectStripePrice = (
+  index: number,
+  product: StripeCatalogProduct,
+  price: StripeCatalogPrice,
 ) => void;

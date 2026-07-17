@@ -8,6 +8,7 @@ use crate::organisation::{
     domain_event::DomainEvent,
     write_side::{
         domain::session_request::SessionRequestEvent,
+        domain::stripe_catalog::StripeCatalogEvent,
         process_manager::{Effect, EffectExecutor, EffectLedger, IdempotencyKey},
     },
 };
@@ -49,7 +50,20 @@ impl<E: EffectExecutor> ProcessManager<E> {
                     ),
                 }]
             }
-            DomainEvent::Offer(_) | DomainEvent::SessionRequest(_) => Vec::new(),
+            DomainEvent::StripeCatalog(StripeCatalogEvent::StripeCatalogSyncRequested(event)) => {
+                vec![Effect::SynchronizeStripeCatalog {
+                    job: event.job.clone(),
+                    idempotency_key: IdempotencyKey::for_command(
+                        &event.job.stripe_catalog_id.to_string(),
+                        sequence,
+                        "synchronize_stripe_catalog",
+                    ),
+                }]
+            }
+            DomainEvent::Offer(_)
+            | DomainEvent::SessionRequest(_)
+            | DomainEvent::StripeCatalog(_)
+            | DomainEvent::StripeConnection(_) => Vec::new(),
         }
     }
 

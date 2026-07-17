@@ -16,21 +16,29 @@ use crate::{
             read_models::{
                 offers::{OfferProjector, SqlOfferRepository},
                 owner_haggles::{OwnerHagglesProjector, SqlOwnerHagglesRepository},
+                stripe_catalogs::{SqlStripeCatalogRepository, StripeCatalogProjector},
+                stripe_connections::{SqlStripeConnectionRepository, StripeConnectionProjector},
             },
         },
         setup::config::Config,
         websocket::{service::WebSocketService, subscription_publisher::SubscriptionEventReader},
         write_side::{
-            application::{OfferCommandProcessor, SessionRequestCommandProcessor},
-            domain::{offer::Offer, session_request::SessionRequest},
+            application::{
+                OfferCommandProcessor, SessionRequestCommandProcessor,
+                StripeCatalogCommandProcessor, StripeConnectionCommandProcessor,
+            },
+            domain::{
+                offer::Offer, session_request::SessionRequest, stripe_catalog::StripeCatalog,
+                stripe_connection::StripeConnection,
+            },
             infrastructure::{SqlCache, SqlEventStore},
-            process_manager::{EffectLedger, ProcessManager, SessionEffectExecutor},
+            process_manager::{EffectLedger, OrganisationEffectExecutor, ProcessManager},
         },
     },
     schema::ensure_schema,
 };
 
-const SCHEMA_VERSION: i64 = 7;
+const SCHEMA_VERSION: i64 = 9;
 
 fn initialize_schema(sql: &SqlStorage) -> Result<()> {
     SqlEventStore::create(sql.clone()).init_schema()?;
@@ -40,6 +48,8 @@ fn initialize_schema(sql: &SqlStorage) -> Result<()> {
     SqlCheckpointRepository::create(sql.clone()).init_schema()?;
     SqlOfferRepository::create(sql.clone()).init_schema()?;
     SqlOwnerHagglesRepository::create(sql.clone()).init_schema()?;
+    SqlStripeConnectionRepository::create(sql.clone()).init_schema()?;
+    SqlStripeCatalogRepository::create(sql.clone()).init_schema()?;
     EffectLedger::create(sql.clone()).init_schema()?;
     sql.exec("DROP INDEX IF EXISTS idx_checkpoints_status", None)?;
     sql.exec("PRAGMA optimize", None)?;
@@ -49,6 +59,8 @@ fn initialize_schema(sql: &SqlStorage) -> Result<()> {
 pub struct WriteModel {
     pub offer_command_processor: OfferCommandProcessor,
     pub session_request_command_processor: SessionRequestCommandProcessor,
+    pub stripe_connection_command_processor: StripeConnectionCommandProcessor,
+    pub stripe_catalog_command_processor: StripeCatalogCommandProcessor,
     pub websocket_service: WebSocketService,
 }
 
@@ -56,6 +68,8 @@ pub struct ReadModel {
     pub offer_aggregate_repository: Rc<dyn AggregateRepositoryTrait<Offer>>,
     pub offer_repository: SqlOfferRepository,
     pub owner_haggles_repository: SqlOwnerHagglesRepository,
+    pub stripe_connection_repository: SqlStripeConnectionRepository,
+    pub stripe_catalog_repository: SqlStripeCatalogRepository,
 }
 
 pub struct AlarmProcessors {
@@ -64,7 +78,7 @@ pub struct AlarmProcessors {
 }
 
 pub struct ProcessManagement {
-    pub process_manager: ProcessManager<SessionEffectExecutor>,
+    pub process_manager: ProcessManager<OrganisationEffectExecutor>,
 }
 
 pub struct OrganisationServices {
@@ -86,14 +100,33 @@ impl OrganisationServices {
         let offer_repository: Rc<dyn AggregateRepositoryTrait<Offer>> = Rc::new(
             CachedAggregateRepository::new(event_store.clone(), cache.clone()),
         );
-        let session_request_repository: Rc<dyn AggregateRepositoryTrait<SessionRequest>> =
+        let session_request_repository: Rc<dyn AggregateRepositoryTrait<SessionRequest>> = Rc::new(
+            CachedAggregateRepository::new(event_store.clone(), cache.clone()),
+        );
+        let stripe_connection_repository: Rc<dyn AggregateRepositoryTrait<StripeConnection>> =
+            Rc::new(CachedAggregateRepository::new(
+                event_store.clone(),
+                cache.clone(),
+            ));
+        let stripe_catalog_repository: Rc<dyn AggregateRepositoryTrait<StripeCatalog>> =
             Rc::new(CachedAggregateRepository::new(event_store.clone(), cache));
 
         let write_model = WriteModel {
-            offer_command_processor: OfferCommandProcessor::new(offer_repository.clone()),
+            offer_command_processor: OfferCommandProcessor::new(
+                offer_repository.clone(),
+                stripe_connection_repository.clone(),
+                stripe_catalog_repository.clone(),
+            ),
             session_request_command_processor: SessionRequestCommandProcessor::new(
                 session_request_repository,
                 offer_repository.clone(),
+            ),
+            stripe_connection_command_processor: StripeConnectionCommandProcessor::new(
+                stripe_connection_repository.clone(),
+            ),
+            stripe_catalog_command_processor: StripeCatalogCommandProcessor::new(
+                stripe_catalog_repository,
+                stripe_connection_repository,
             ),
             websocket_service: WebSocketService::default(),
         };
@@ -101,6 +134,8 @@ impl OrganisationServices {
             offer_aggregate_repository: offer_repository,
             offer_repository: SqlOfferRepository::create(sql.clone()),
             owner_haggles_repository: SqlOwnerHagglesRepository::create(sql.clone()),
+            stripe_connection_repository: SqlStripeConnectionRepository::create(sql.clone()),
+            stripe_catalog_repository: SqlStripeCatalogRepository::create(sql.clone()),
         };
 
         let checkpoint_repository = Box::new(SqlCheckpointRepository::create(sql.clone()));
@@ -110,6 +145,12 @@ impl OrganisationServices {
             ))),
             Box::new(OwnerHagglesProjector::create(Box::new(
                 SqlOwnerHagglesRepository::create(sql.clone()),
+            ))),
+            Box::new(StripeConnectionProjector::create(Box::new(
+                SqlStripeConnectionRepository::create(sql.clone()),
+            ))),
+            Box::new(StripeCatalogProjector::create(Box::new(
+                SqlStripeCatalogRepository::create(sql.clone()),
             ))),
         ];
         let alarm_processors = AlarmProcessors {
@@ -128,10 +169,13 @@ impl OrganisationServices {
         let session_namespace = env
             .durable_object("HAGGLE_SESSION")
             .context("Missing binding HAGGLE_SESSION")?;
+        let commerce_queue = env
+            .queue("HAGGLE_COMMERCE_QUEUE")
+            .context("Missing HAGGLE_COMMERCE_QUEUE binding")?;
         let process_management = ProcessManagement {
             process_manager: ProcessManager::new(
                 EffectLedger::create(sql),
-                SessionEffectExecutor::new(session_namespace),
+                OrganisationEffectExecutor::new(session_namespace, commerce_queue),
                 event_store,
                 config.default_batch_size,
                 6,

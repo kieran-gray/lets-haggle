@@ -2,14 +2,14 @@ use lets_haggle_workers_shared::{ConfigTrait, SetupError};
 use worker::Env;
 
 #[derive(Clone)]
-pub struct CheckoutConfig {
-    pub stripe_secret_key: String,
+pub struct NangoConfig {
+    pub secret_key: String,
 }
 
-impl ConfigTrait<CheckoutConfig> for CheckoutConfig {
+impl ConfigTrait<NangoConfig> for NangoConfig {
     fn from_env(env: &Env) -> Result<Self, SetupError> {
         Ok(Self {
-            stripe_secret_key: secret_or_var(env, "STRIPE_SECRET_KEY")?,
+            secret_key: secret_or_var(env, "NANGO_SECRET_KEY")?,
         })
     }
 }

@@ -7,6 +7,8 @@ import type {
   OfferConfiguration,
   OfferItemPolicy,
   OfferLifecycle,
+  StripeCatalogPrice,
+  StripeCatalogProduct,
 } from "@/lib/api";
 import { offerClientCommand } from "@/lib/api/client";
 import { offerQueries } from "@/lib/query/queries";
@@ -15,6 +17,7 @@ import { toast } from "@/lib/toast/store";
 import {
   activationBlockers,
   baselineTotal,
+  configurationWithStripePrice,
   newItem,
   newOfferConfiguration,
   normalizedConfiguration,
@@ -24,7 +27,7 @@ import CustomerAccessStage from "./workbench/CustomerAccessStage";
 import FlexibilityStage from "./workbench/FlexibilityStage";
 import OfferSummary from "./workbench/OfferSummary";
 import PackageStage from "./workbench/PackageStage";
-import PaymentStage from "./workbench/PaymentStage";
+import BasicsStage from "./workbench/BasicsStage";
 import ReviewStage from "./workbench/ReviewStage";
 import StageRail, { offerStages } from "./workbench/StageRail";
 
@@ -37,10 +40,7 @@ export default function OfferWorkbench({
   org: ActiveOrg;
   offerId?: string;
 }) {
-  const detailQuery = useQuery({
-    ...offerQueries.detail(org, offerId ?? "new"),
-    enabled: Boolean(offerId),
-  });
+  const workbenchQuery = useQuery(offerQueries.workbench(org, offerId));
   const [configuration, setConfiguration] = useState<OfferConfiguration>(() =>
     newOfferConfiguration(org.name),
   );
@@ -51,7 +51,45 @@ export default function OfferWorkbench({
   const [pendingLifecycle, setPendingLifecycle] =
     useState<OfferLifecycle | null>(null);
   const loadedVersion = useRef(0);
-  const offer = detailQuery.data ?? null;
+  const initializedNewConnection = useRef(false);
+  const offer = workbenchQuery.data?.offer ?? null;
+  const stripeConnections = workbenchQuery.data?.stripe_connections ?? [];
+  const stripeCatalogs = workbenchQuery.data?.stripe_catalogs ?? [];
+  const activeStripeConnection = stripeConnections.find(
+    (connection) => connection.state === "active",
+  );
+  const configuredStripeConnection = stripeConnections.find(
+    (connection) =>
+      connection.stripe_connection_id ===
+      configuration.checkout.stripe_connection_id,
+  );
+  const preferredStripeConnection =
+    stripeConnections.find(
+      (connection) =>
+        connection.state === "active" &&
+        connection.environment === "live" &&
+        stripeCatalogs.some(
+          (catalog) =>
+            catalog.stripe_connection_id === connection.stripe_connection_id &&
+            catalog.prices.length > 0,
+        ),
+    ) ??
+    stripeConnections.find(
+      (connection) =>
+        connection.state === "active" &&
+        stripeCatalogs.some(
+          (catalog) =>
+            catalog.stripe_connection_id === connection.stripe_connection_id &&
+            catalog.prices.length > 0,
+        ),
+    );
+  const stripeConnection = configuration.checkout.stripe_connection_id
+    ? configuredStripeConnection
+    : preferredStripeConnection;
+  const stripeCatalog = stripeCatalogs.find(
+    (catalog) =>
+      catalog.stripe_connection_id === stripeConnection?.stripe_connection_id,
+  );
 
   useEffect(() => {
     if (!offer) return;
@@ -70,6 +108,26 @@ export default function OfferWorkbench({
     window.addEventListener("beforeunload", guard);
     return () => window.removeEventListener("beforeunload", guard);
   }, [dirty]);
+
+  useEffect(() => {
+    if (
+      offerId ||
+      initializedNewConnection.current ||
+      !preferredStripeConnection
+    ) {
+      return;
+    }
+    initializedNewConnection.current = true;
+    setConfiguration((current) => ({
+      ...current,
+      checkout: {
+        ...current.checkout,
+        stripe_connection_id:
+          current.checkout.stripe_connection_id ??
+          preferredStripeConnection.stripe_connection_id,
+      },
+    }));
+  }, [offerId, preferredStripeConnection]);
 
   const change = (next: OfferConfiguration) => {
     setConfiguration(next);
@@ -94,6 +152,28 @@ export default function OfferWorkbench({
       policy[index] = { ...policy[index], ...patch };
       return { ...current, policy };
     });
+    setDirty(true);
+  };
+
+  const selectStripePrice = (
+    index: number,
+    product: StripeCatalogProduct,
+    price: StripeCatalogPrice,
+  ) => {
+    if (!stripeConnection) return;
+    setConfiguration((current) =>
+      configurationWithStripePrice(
+        current,
+        index,
+        product,
+        price,
+        stripeConnection.stripe_connection_id,
+        !offerId &&
+          !current.catalog_snapshot.some(
+            (item) => item.stripe_catalog_price_id,
+          ),
+      ),
+    );
     setDirty(true);
   };
 
@@ -153,7 +233,18 @@ export default function OfferWorkbench({
     const blockers = offerBlockers(normalized);
     if (blockers.length) {
       toast.error(blockers[0]);
-      setStage(blockers[0].toLowerCase().includes("item") ? 1 : 3);
+      const blocker = blockers[0].toLowerCase();
+      setStage(
+        blocker.includes("item") ||
+          blocker.includes("product") ||
+          blocker.includes("price")
+          ? 0
+          : blocker.includes("term") ||
+              blocker.includes("origin") ||
+              blocker.includes("url")
+            ? 3
+            : 1,
+      );
       return;
     }
     if (
@@ -240,7 +331,7 @@ export default function OfferWorkbench({
     );
   };
 
-  if (offerId && detailQuery.isPending)
+  if (workbenchQuery.isPending)
     return (
       <div
         className="grid min-h-[32rem] place-items-center"
@@ -250,7 +341,7 @@ export default function OfferWorkbench({
       </div>
     );
 
-  if (offerId && detailQuery.isError)
+  if (workbenchQuery.isError)
     return (
       <section className="border-base-300 bg-base-100 grid min-h-64 place-items-center border p-8 text-center">
         <div>
@@ -258,7 +349,7 @@ export default function OfferWorkbench({
           <button
             type="button"
             className="btn btn-outline btn-sm mt-5"
-            onClick={() => void detailQuery.refetch()}
+            onClick={() => void workbenchQuery.refetch()}
           >
             Try again
           </button>
@@ -276,9 +367,58 @@ export default function OfferWorkbench({
       </div>
     );
 
+  if (!offerId && !preferredStripeConnection)
+    return (
+      <section className="border-base-300 bg-base-100 mx-auto grid min-h-[28rem] w-full max-w-3xl place-items-center border p-6 text-center sm:p-10">
+        <div className="max-w-md">
+          <span className="border-primary/30 text-primary mx-auto grid size-12 place-items-center border">
+            <span className="font-mono text-sm font-semibold">01</span>
+          </span>
+          <p className="text-primary mt-6 font-mono text-[10px] font-semibold tracking-[0.16em] uppercase">
+            First setup step
+          </p>
+          <h2 className="mt-2 text-xl font-semibold tracking-tight text-balance">
+            {activeStripeConnection
+              ? "Finish importing your Stripe catalog"
+              : "Connect Stripe before creating an offer"}
+          </h2>
+          <p className="text-base-content/55 mt-3 text-sm leading-6 text-pretty">
+            {activeStripeConnection
+              ? "Your account is connected. Wait for the first Product and Price import to finish, or review the connection if it needs attention."
+              : "You only do this once. Lets Haggle will import your Products and Prices, then make them available in every offer."}
+          </p>
+          <div className="mt-6 flex flex-col justify-center gap-2 sm:flex-row">
+            <a
+              href={routes.stripeSettings}
+              className="btn btn-primary btn-sm min-h-11"
+            >
+              {activeStripeConnection
+                ? "Review Stripe settings"
+                : "Connect Stripe"}
+            </a>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm min-h-11"
+              onClick={() => void workbenchQuery.refetch()}
+            >
+              Check again
+            </button>
+          </div>
+        </div>
+      </section>
+    );
+
   const lifecycle = pendingLifecycle ?? offer?.lifecycle ?? "draft";
   const syncPending = pendingVersion !== null || pendingLifecycle !== null;
   const canSave = dirty && !draftBlockers.length && !operation && !syncPending;
+  const packageIsReady =
+    configuration.checkout.mode === "stripe_hosted"
+      ? configuration.catalog_snapshot.every(
+          (item) => item.stripe_catalog_price_id,
+        )
+      : configuration.catalog_snapshot.every(
+          (item) => item.name.trim() && item.unit_amount >= 0,
+        );
 
   return (
     <div className="grid gap-6 lg:grid-cols-[13rem_minmax(0,45rem)] lg:justify-center xl:grid-cols-[13rem_minmax(0,45rem)_16rem]">
@@ -297,16 +437,25 @@ export default function OfferWorkbench({
 
           <div id="offer-stage" tabIndex={-1} className="focus:outline-none">
             {stage === 0 && (
-              <PaymentStage configuration={configuration} change={change} />
-            )}
-            {stage === 1 && (
               <PackageStage
                 configuration={configuration}
+                stripeConnection={stripeConnection}
+                stripeCatalog={stripeCatalog}
                 ownerTotal={ownerTotal}
+                change={change}
                 updateItem={updateItem}
                 updatePolicy={updatePolicy}
+                selectStripePrice={selectStripePrice}
                 addItem={addItem}
                 removeItem={removeItem}
+              />
+            )}
+            {stage === 1 && (
+              <BasicsStage
+                configuration={configuration}
+                stripeConnection={stripeConnection}
+                change={change}
+                goToProduct={() => goTo(0)}
               />
             )}
             {stage === 2 && (
@@ -355,6 +504,7 @@ export default function OfferWorkbench({
               <button
                 type="button"
                 className="btn btn-primary btn-sm min-w-28"
+                disabled={!offerId && stage === 0 && !packageIsReady}
                 onClick={() => goTo(stage + 1)}
               >
                 Continue
@@ -368,6 +518,12 @@ export default function OfferWorkbench({
         lifecycle={lifecycle}
         dirty={dirty}
         total={ownerTotal}
+        totalReady={
+          configuration.checkout.mode === "merchant_managed" ||
+          configuration.catalog_snapshot.some(
+            (item) => item.stripe_catalog_price_id,
+          )
+        }
         currency={configuration.currency}
         billingMode={configuration.billing_mode}
         billingInterval={configuration.billing_interval}

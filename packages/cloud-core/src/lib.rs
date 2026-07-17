@@ -13,14 +13,24 @@ pub use commands::{
     },
     offer::{OfferCommand, OfferCommandResult, offer_aggregate_id},
     session_request::{SessionRequestCommand, SessionRequestResult, session_request_aggregate_id},
+    stripe_catalog::{
+        StripeCatalogCommand, StripeCatalogCommandResult, stripe_catalog_aggregate_id,
+    },
+    stripe_connection::{
+        StripeConnectionCommand, StripeConnectionCommandResult, stripe_connection_aggregate_id,
+    },
 };
 
 pub use jobs::{
     CommerceQueueMessage, CustomerSessionResumeJob, NotificationQueueMessage,
-    OwnerSessionNotificationJob, StripeCheckoutJob, StripeCheckoutLineItem,
+    OwnerSessionNotificationJob, StripeCatalogSyncJob, StripeCatalogSyncResult, StripeCheckoutJob,
+    StripeCheckoutLineItem,
 };
 
-pub use queries::{api::ApiQuery, haggle_session::HaggleSessionQuery, offer::OfferQuery};
+pub use queries::{
+    api::ApiQuery, haggle_session::HaggleSessionQuery, offer::OfferQuery,
+    stripe_catalog::StripeCatalogQuery, stripe_connection::StripeConnectionQuery,
+};
 
 pub use realtime::{
     RealtimeClientMessage, RealtimeRequest, RealtimeResponse, RealtimeServerMessage,
@@ -34,6 +44,12 @@ pub use value_objects::offer::{
     OfferCheckoutMode, OfferConfiguration, OfferItemPolicy, OfferLifecycle, OfferTheme,
     PublicOfferItem, PublicOfferView,
 };
+
+pub use value_objects::stripe_catalog::{
+    StripeCatalogPrice, StripeCatalogProduct, StripeCatalogState, stripe_catalog_price_id,
+    stripe_catalog_product_id,
+};
+pub use value_objects::stripe_connection::{StripeConnectionState, StripeEnvironment};
 
 pub use value_objects::haggle_session::{
     Agreement, CheckoutHandoff, CheckoutStatus, CustomerHaggleView, EditableItemConstraint,

@@ -12,6 +12,10 @@ pub enum OfferQuery {
         organisation_id: String,
         offer_id: String,
     },
+    GetOfferWorkbench {
+        organisation_id: String,
+        offer_id: Option<String>,
+    },
 }
 
 impl OfferQuery {
@@ -21,6 +25,9 @@ impl OfferQuery {
                 organisation_id, ..
             }
             | Self::GetOffer {
+                organisation_id, ..
+            }
+            | Self::GetOfferWorkbench {
                 organisation_id, ..
             } => organisation_id.clone(),
         }

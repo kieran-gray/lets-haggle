@@ -537,6 +537,9 @@ impl SessionEffects {
             .as_ref()
             .context("Checkout agreement is missing")?;
         let checkout = &initialization.private_offer_configuration.checkout;
+        let stripe_connection_id = checkout
+            .stripe_connection_id
+            .context("Checkout Stripe connection is missing")?;
         let connected_account_id = event
             .snapshot
             .checkout_connected_account_id
@@ -575,6 +578,7 @@ impl SessionEffects {
             agreement_id: agreement.agreement_id.clone(),
             agreement_version: agreement.agreement_version,
             terms_hash: agreement.terms_hash.clone(),
+            stripe_connection_id,
             connected_account_id,
             billing_mode: agreement.proposal.billing_mode,
             billing_interval: agreement.proposal.billing_interval,

@@ -1,5 +1,11 @@
 import type { RealtimeScope } from "@/lib/realtime/types";
-import type { Offer, OwnerHaggle, OwnerHaggleInbox } from "./types";
+import type {
+  Offer,
+  OwnerHaggle,
+  OwnerHaggleInbox,
+  StripeConnection,
+  OfferWorkbenchReadModel,
+} from "./types";
 
 export interface QuerySpec<T> {
   aggregate: string;
@@ -24,6 +30,13 @@ export const offerSpecs = {
     map: (raw) => raw as Offer | null,
     realtime: "organisation",
   }),
+  workbench: (offerId?: string): QuerySpec<OfferWorkbenchReadModel> => ({
+    aggregate: "Offer",
+    type: "GetOfferWorkbench",
+    payload: { offer_id: offerId ?? null },
+    map: (raw) => raw as OfferWorkbenchReadModel,
+    realtime: "organisation",
+  }),
 };
 
 export const haggleSpecs = {
@@ -39,5 +52,15 @@ export const haggleSpecs = {
     type: "GetOwnerHaggle",
     payload: { session_id: sessionId },
     map: (raw) => raw as OwnerHaggle,
+  }),
+};
+
+export const stripeConnectionSpecs = {
+  list: (): QuerySpec<StripeConnection[]> => ({
+    aggregate: "StripeConnection",
+    type: "ListStripeConnections",
+    payload: {},
+    map: (raw) => raw as StripeConnection[],
+    realtime: "organisation",
   }),
 };

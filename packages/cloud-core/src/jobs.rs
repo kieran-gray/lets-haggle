@@ -1,6 +1,8 @@
 use serde::{Deserialize, Serialize};
 
-use crate::{BillingInterval, BillingMode};
+use crate::{
+    BillingInterval, BillingMode, StripeCatalogPrice, StripeCatalogProduct, StripeEnvironment,
+};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CustomerSessionResumeJob {
@@ -49,6 +51,7 @@ pub struct StripeCheckoutJob {
     pub agreement_id: String,
     pub agreement_version: u64,
     pub terms_hash: String,
+    pub stripe_connection_id: uuid::Uuid,
     pub connected_account_id: String,
     pub billing_mode: BillingMode,
     pub billing_interval: Option<BillingInterval>,
@@ -61,7 +64,26 @@ pub struct StripeCheckoutJob {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StripeCatalogSyncJob {
+    pub organisation_id: String,
+    pub stripe_catalog_id: uuid::Uuid,
+    pub stripe_connection_id: uuid::Uuid,
+    pub sync_id: uuid::Uuid,
+    pub environment: StripeEnvironment,
+    pub provider_config_key: String,
+    pub nango_connection_id: String,
+    pub stripe_account_id: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StripeCatalogSyncResult {
+    pub products: Vec<StripeCatalogProduct>,
+    pub prices: Vec<StripeCatalogPrice>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", content = "payload")]
 pub enum CommerceQueueMessage {
     PrepareStripeCheckout(StripeCheckoutJob),
+    SynchronizeStripeCatalog(StripeCatalogSyncJob),
 }

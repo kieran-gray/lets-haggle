@@ -9,6 +9,13 @@ export const routes = {
   offers: "/offers",
   newOffer: "/offers/new",
   offer: (id: string) => `/offers/${id}`,
+  settings: "/settings",
+  stripeSettings: "/settings/stripe",
 } as const;
 
-export const PRODUCT_SECTIONS = [routes.haggles, routes.offers] as const;
+export const PRODUCT_SECTIONS = [
+  routes.home,
+  routes.haggles,
+  routes.offers,
+  routes.settings,
+] as const;

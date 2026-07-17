@@ -37,15 +37,15 @@ export default function ReviewStage({
 }) {
   const summaries: Array<[string, string, number]> = [
     [
-      "Payment",
-      configuration.checkout.mode === "stripe_hosted"
-        ? "Stripe Checkout"
-        : "Merchant payment flow",
+      "Product",
+      `${configuration.catalog_snapshot.length} ${configuration.catalog_snapshot.length === 1 ? "item" : "items"}`,
       0,
     ],
     [
-      "Package",
-      `${configuration.catalog_snapshot.length} ${configuration.catalog_snapshot.length === 1 ? "item" : "items"}`,
+      "Offer details",
+      configuration.checkout.mode === "stripe_hosted"
+        ? "Stripe Checkout"
+        : "Merchant payment flow",
       1,
     ],
     [

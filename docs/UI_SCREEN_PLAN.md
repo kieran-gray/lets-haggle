@@ -97,53 +97,44 @@ loops, rarity glows, or casino sound and motion.
 
 ## Information architecture
 
-The owner application uses four primary navigation entries:
+The owner application uses three primary navigation entries:
 
 ```text
+Home
 Haggles
 Offers
-Catalog
-Settings
 ```
 
-Install instructions remain within an offer. Stripe and notification preferences
-live under Settings. This keeps navigation aligned with the owner's actual verbs:
-respond, configure, inspect, and connect.
+Stripe authorization and catalog refresh live in a SearchCrucible-style Settings
+menu at the bottom of the shell. Product and Price selection, origins, terms,
+appearance, and payment handoff stay in the context of an Offer. This keeps the
+primary navigation aligned with the owner's actual work while giving the
+organisation-wide connection a stable maintenance home.
 
-| Route                         | Screen                        | Primary job                                        |
-| ----------------------------- | ----------------------------- | -------------------------------------------------- |
-| `/`                           | Redirect                      | Send an authenticated owner to `/haggles`          |
-| `/haggles`                    | Haggle inbox                  | Find the session that needs a response             |
-| `/haggles/[session_id]`       | Owner negotiation room        | Accept, counter, decline, or resolve attention     |
-| `/offers`                     | Offer library                 | Find, create, activate, pause, or retire an offer  |
-| `/offers/new`                 | New Offer Workbench           | Create a complete draft                            |
-| `/offers/[offer_id]`          | Offer Workbench               | Configure and safely activate an offer             |
-| `/offers/[offer_id]/install`  | Install and test              | Authorize origins and verify the embed             |
-| `/catalog`                    | Stripe catalog                | Inspect synced products and eligible prices        |
-| `/settings/stripe`            | Stripe setup                  | Connect Stripe and resolve account readiness       |
-| `/settings/notifications`     | Notification settings         | Choose where and when owner alerts arrive          |
-| `/debug/haggles/[session_id]` | Session diagnostics           | Inspect effects and integration routing            |
-| `/h/[session_id]`             | Customer first-party fallback | Resume the same customer session outside the embed |
-| `/sign-in`, `/sign-up`        | Clerk authentication          | Authenticate an owner                              |
-| `/onboarding`                 | Owner onboarding              | Create or select the owning Clerk organization     |
-
-The hidden debug route is valuable for the hackathon. It makes queue, webhook,
-notification, and Checkout progress visible without crowding the product screen.
+| Route                    | Screen                 | Primary job                                       |
+| ------------------------ | ---------------------- | ------------------------------------------------- |
+| `/`                      | Owner Home             | Show the next action and own required first setup |
+| `/haggles`               | Haggle inbox           | Find the session that needs a response            |
+| `/haggles/[session_id]`  | Owner negotiation room | Accept, counter, decline, or resolve attention    |
+| `/offers`                | Offer library          | Find, create, activate, pause, or retire an offer |
+| `/offers/new`            | New Offer flow         | Create a complete draft                           |
+| `/offers/[offer_id]`     | Offer flow             | Configure and safely activate an offer            |
+| `/settings`              | Redirect               | Send an owner to Stripe connection settings       |
+| `/settings/stripe`       | Stripe Settings        | Connect once, refresh catalog, reconnect, or stop |
+| `/sign-in`, `/sign-up`   | Clerk authentication   | Authenticate an owner                             |
+| `/onboarding/[...index]` | Owner onboarding       | Select or create the Clerk organization           |
 
 ## Island and read-model map
 
-| Island                  | Read model                 | DO and realtime scope | Routes or host                      |
-| ----------------------- | -------------------------- | --------------------- | ----------------------------------- |
-| `HaggleInbox`           | `OwnerInboxView`           | Organisation          | `/haggles`                          |
-| `OwnerHaggleSession`    | `OwnerHaggleView`          | Session               | `/haggles/[session_id]`             |
-| `OfferLibrary`          | `OfferLibraryView`         | Organisation          | `/offers`                           |
-| `OfferWorkbench`        | `OfferWorkbenchView`       | Organisation          | `/offers/new`, `/offers/[offer_id]` |
-| `OfferInstall`          | `OfferInstallView`         | Organisation          | `/offers/[offer_id]/install`        |
-| `StripeCatalog`         | `StripeCatalogView`        | Organisation          | `/catalog`                          |
-| `StripeSetup`           | `StripeSetupView`          | Organisation          | `/settings/stripe`                  |
-| `NotificationSettings`  | `NotificationSettingsView` | Organisation          | `/settings/notifications`           |
-| `SessionDiagnostics`    | `SessionDiagnosticsView`   | Session               | `/debug/haggles/[session_id]`       |
-| `CustomerHaggleSession` | `CustomerHaggleView`       | Session               | Widget iframe, `/h/[session_id]`    |
+| Island                | Root read model            | DO and realtime scope | Routes or host                      |
+| --------------------- | -------------------------- | --------------------- | ----------------------------------- |
+| `RequiredStripeSetup` | owner-safe connection list | Organisation          | `/`                                 |
+| `HaggleInbox`         | `OwnerHaggleInbox`         | Organisation          | `/haggles`                          |
+| `HaggleDesk`          | `OwnerHaggle`              | Session               | `/haggles/[session_id]`             |
+| `OfferLibrary`        | owner-safe Offer list      | Organisation          | `/offers`                           |
+| `StripeSettings`      | owner-safe connection list | Organisation          | `/settings/stripe`                  |
+| `OfferWorkbench`      | `OfferWorkbenchReadModel`  | Organisation          | `/offers/new`, `/offers/[offer_id]` |
+| Customer widget       | role-safe customer Haggle  | Session               | embedded widget                     |
 
 The widget bootstrap is not an Astro island. Its small loader and iframe app use a
 sanitized `PublicOfferView` before session creation, then replace that query with
@@ -165,7 +156,7 @@ Each row contains:
 - amount and item delta from the configured baseline
 - proposal version and author
 - turn, last activity time, and response expectation
-- Checkout, payment, or fulfillment attention when relevant
+- Checkout attention when relevant
 - one plain next action such as `Review counteroffer` or `Open Checkout issue`
 
 Tabs or compact filters cover `Your turn`, `Needs attention`, `Waiting`, `Paid`,
@@ -188,7 +179,7 @@ OwnerInboxView
     baseline_delta
     changed_item_count
     last_activity_at, response_expected_by
-    checkout_status, payment_status, fulfillment_status
+    checkout_status
   next_cursor
   projected_at
 ```
@@ -235,8 +226,6 @@ OwnerHaggleView
   proposal_ledger[]
   agreement
   checkout_status
-  payment_status
-  fulfillment_status
   notification_status
   session_deadline, response_expected_by
   stale_reason
@@ -282,167 +271,84 @@ new sessions. Existing sessions remain unchanged and the confirmation says so.
 
 The workbench is one large island because catalog selection, policy editing,
 origins, terms, totals, validation, and customer preview share unsaved form state.
-Splitting these into independent islands would create competing drafts.
+Splitting these into independent islands would create competing drafts. Stripe
+authorization and catalog refresh are deliberately absent from this island.
 
 ```text
-┌ CONFIGURATION RAIL ────┬ LIVE DEAL CANVAS ─────────────┬ READINESS RAIL ────┐
-│ identity and terms     │ baseline offer tray           │ Stripe status       │
-│ products and quantity │ Deal Spine preview             │ policy test matrix  │
-│ negotiable controls   │ customer counter preview       │ activation blockers │
-│ private policy        │ totals and visible terms       │ save and activate   │
-│ exact origins         │ responsive widget preview      │ install next step   │
-└────────────────────────┴────────────────────────────────┴────────────────────┘
+Product -> Offer details -> Flexibility -> Customer access -> Review
 ```
 
-Desktop proportions start near `20rem / minmax(0, 1fr) / 18rem`. On smaller
-screens the three regions become `Configure`, `Preview`, and `Readiness` tabs,
-while unsaved state remains mounted in the one island.
+New Offers progress sequentially and cannot leave Product until every package
+item has a usable selection. Existing Offers open on Review and allow direct
+stage navigation. Before first setup completes, product-page routing returns the
+owner to Home and its required Stripe dialog. If a returning owner's current
+connection later becomes unusable, a new Offer shows one focused handoff to
+Stripe Settings instead of a disabled form. Existing Offers and Haggles remain
+available. On narrow screens the current stage and sticky action remain prominent
+while unsaved state stays mounted in the one island.
 
 `OfferWorkbench` consumes a purpose-built composite `OfferWorkbenchView`:
 
 ```text
-OfferWorkbenchView
-  offer_id, lifecycle_status, config_version
-  editable_offer_config
-  catalog_choices[]
-  stripe_readiness
-  activation_readiness, blocker_codes
-  policy_test_cases[]
-  projected_public_preview
-  install_readiness
-  last_saved_at
+OfferWorkbenchReadModel
+  offer
+  stripe_connections[]
+    internal connection ID, environment, display name, state, catalog summary
+  stripe_catalogs[]
+    internal Product and Price IDs plus owner-safe display fields
 ```
 
-Its Organisation projector reacts to Offer, StripeConnection, and StripeCatalog
-events. This is still one read model and one query. The live preview of unsaved
-form input is derived locally and passed to child components. It is not another
-island or server read model.
+The `GetOfferWorkbench` query composes current Offer, StripeConnection, and
+StripeCatalog state. This is still one root read model and one query. The live
+preview, blockers, eligible Price filtering, and policy examples are derived
+locally and passed to child components. They are not another island or server read
+model.
 
-The screen covers `CreateOffer`, `UpdateOffer`, `ActivateOffer`, `PauseOffer`, and
-`RetireOffer`. Activation always presents the exact public baseline, mutable
-fields, minimum and maximum policy examples, origins, currency, cadence, and terms
-before the command is available.
+The workbench automatically binds a new Offer to the active usable connection,
+preferring live when both environments exist. Product starts with one combined
+Product and Price choice across every active positive fixed one-time, monthly, or
+yearly Price. The first selection derives the Offer name when blank, currency,
+billing cadence, item snapshot, amount, policy bounds, and Checkout connection in
+one local update. Additional items are filtered to that established currency and
+cadence. Offer details then confirms identity and payment handoff while presenting
+Stripe-derived billing fields as source data rather than editable configuration.
+A quiet merchant-managed path keeps the package editable and removes Stripe
+catalog references. The screen covers `CreateOffer`,
+`UpdateOfferConfiguration`, `ActivateOffer`, and `PauseOffer`. Activation presents
+the exact baseline, mutable fields, policy examples, origins, currency, cadence,
+and terms before the command is available.
 
-### 5. Install and test
+### 5. Home, Stripe connection, and catalog refresh
 
-The install page focuses on one tested embed, not a wall of integration options.
-The owner can add exact HTTPS origins, copy the loader snippet, launch a sandbox
-preview, and see whether the latest public projection is available.
+Home is a real action-led owner screen, not a readiness redirect. It prioritizes
+owner turns, the first Offer, or the existing Offer library, then shows concise
+Haggle and Offer counts. Creating or selecting an organisation returns to Home.
 
-`OfferInstall` consumes `OfferInstallView`:
+Before importing an active fixed one-time, monthly, or yearly Price, Home presents
+the connection flow as a non-dismissable full-page dialog. It asks which Stripe
+catalog to use, opens Nango authorization, reports account verification and
+automatic import inline, and releases directly onto the Home action to create the
+first Offer. Closing the OAuth window is recoverable and never masquerades as a
+completed connection. Product routes redirect to Home while this first-run
+requirement is incomplete. The completion rule is historical so a later
+disconnect never locks a returning owner out of their existing work.
 
-```text
-OfferInstallView
-  offer_id, offer_name, lifecycle_status, config_version
-  allowed_origins[]
-  loader_snippet
-  iframe_url, first_party_fallback_url
-  projected_public_version
-  checks[]
-    code, status, explanation, next_action
-```
+Stripe Settings has one focal action based on state: `Connect Stripe`, `Reconnect
+Stripe`, `Refresh catalog`, or `Create offer`. It opens Nango authorization,
+reports the verified merchant-facing account name, and shows syncing, current, or
+attention catalog state. The `Account → Catalog → Offers` rail makes the first-run
+handoff explicit. It never exposes the Nango connection ID or raw Stripe account
+ID.
 
-Origin edits dispatch `UpdateOffer`. The query keeps private origins on this
-authenticated page only. The public widget query receives an allow decision, not
-the list. A test request uses the same bootstrap path as production and reports
-the normalized origin it actually sent.
-
-### 6. Stripe setup
-
-The Stripe page has one focal action based on state: `Connect Stripe`, `Continue
-setup`, `Sync catalog`, or `Resolve in Stripe`.
-
-`StripeSetup` consumes `StripeSetupView`:
-
-```text
-StripeSetupView
-  connection_status, mode
-  connected_account_display
-  charges_enabled, payouts_enabled
-  capability_statuses[]
-  requirement_summary
-  onboarding_attempt_status, onboarding_link_expires_at
-  route_registration_status
-  catalog_sync_status, last_catalog_sync_at
-  product_count, eligible_price_count
-  next_action
-```
-
-It dispatches `RequestStripeOnboarding` and `RequestStripeCatalogSync`. The page
-does not infer readiness from a Connect return URL. Verified Account webhooks and
-the resulting Organisation events drive this view.
-
-### 7. Catalog
-
-The catalog is a bounded, read-only view of the Stripe snapshot Lets Haggle can
-actually use. Filters include active status, currency, recurring cadence, and
-eligibility. Unsupported prices explain why they are unavailable.
-
-`StripeCatalog` consumes `StripeCatalogView`:
-
-```text
-StripeCatalogView
-  sync_status, source_version, synced_at
-  products[]
-    product_id, name, active
-    prices[]
-      price_id, active, currency, amount, cadence
-      eligibility, ineligibility_reasons
-  active_filters
-  next_cursor
-```
-
-The only mutation is `RequestStripeCatalogSync`. Product and Price editing remains
-in Stripe for the first release.
-
-### 8. Notification settings
-
-This screen establishes where instant owner alerts go and how much email is
-useful. It never accepts an arbitrary unverified destination as ready.
-
-`NotificationSettings` consumes `NotificationSettingsView`:
-
-```text
-NotificationSettingsView
-  verified_owner_destination_display
-  destination_status
-  notify_on_session_request
-  notify_on_customer_counter
-  notify_on_checkout_attention
-  notify_on_payment
-  quiet_hours
-  last_delivery_summary
-```
-
-The MVP uses the Clerk-verified owner email. A later custom destination needs its
-own verification command, events, effects, and status fields before this island
-can select it.
-
-### 9. Session diagnostics
-
-The hidden diagnostics screen is a separate island because its data volume,
-authorization, and refresh needs differ from the negotiation room.
-
-`SessionDiagnostics` consumes `SessionDiagnosticsView`:
-
-```text
-SessionDiagnosticsView
-  session_id, aggregate_version, projected_version
-  effect_ledger[]
-    effect_type, idempotency_key, status, attempts, updated_at
-  notification_deliveries[]
-  checkout_attempts[]
-  stripe_webhook_receipts[]
-  owner_summary_delivery
-  scheduler_deadlines[]
-```
-
-It exposes safe identifiers and status, not plaintext email, tokens, full provider
-payloads, or hidden negotiation policy.
+Initial authorization requests a Product and Price synchronization. Refresh is an
+explicit owner action because Lets Haggle does not consume Product or Price
+webhooks. Settings also owns explicit reconnect and disconnect controls. The
+previous complete snapshot remains selectable while a refresh is in progress or
+needs attention. Product and Price editing remains in Stripe.
 
 ## Customer screens
 
-### 10. Launcher and email dialog
+### 6. Launcher and email dialog
 
 The merchant either installs the provided button or calls `open()` from its own
 button. The launcher opens a centered modal on desktop and a full-height sheet on
@@ -475,7 +381,7 @@ response issues the scoped customer token and switches the app from
 available as soon as `HaggleSessionInitialized` is projected. The interface labels
 the address as customer supplied and does not pretend submission proves identity.
 
-### 11. Initializing and returning by email
+### 7. Initializing and returning by email
 
 The short initialization wait is local transitional state in
 `CustomerHaggleSession`, not another island or projection. After the Organisation
@@ -491,7 +397,7 @@ and `ResumeCustomerSession`, rotates the participant token version, then renders
 the current session from the same read model. This restores access; it does not
 verify identity or activate the negotiation.
 
-### 12. Customer negotiation dialog
+### 8. Customer negotiation dialog
 
 The active view mirrors the owner room but gives editing space to the customer
 only on their turn. It starts with the current proposal, Deal Spine, and two clear
@@ -527,7 +433,7 @@ handed off, and Checkout attention are states of this one island. A state
 transition changes the focal action without replacing the entire application or
 opening a second realtime subscription.
 
-### 13. Agreement and Checkout
+### 9. Agreement and Checkout
 
 Once both parties accept the same proposal version, editing disappears. The Deal
 Spine expands into an `AgreementManifest` with products, quantities, one-time and
@@ -589,13 +495,9 @@ Recommended query-key roots are:
 ['org', orgId, 'haggles', 'inbox', filters]
 ['org', orgId, 'offers', filters]
 ['org', orgId, 'offer-workbench', offerId]
-['org', orgId, 'offer-install', offerId]
-['org', orgId, 'stripe', 'setup']
-['org', orgId, 'stripe', 'catalog', filters]
-['org', orgId, 'notification-settings']
+['org', orgId, 'stripe-connections']
 ['session', sessionId, 'owner']
 ['session', sessionId, 'customer']
-['session', sessionId, 'diagnostics']
 ```
 
 Filters that alter a projection query belong in the key. Purely local display
@@ -603,17 +505,16 @@ choices do not.
 
 ## Event families and read-model invalidation
 
-| Event family                              | Organisation models affected                                               | Session models affected                |
-| ----------------------------------------- | -------------------------------------------------------------------------- | -------------------------------------- |
-| Organisation and notification preferences | `NotificationSettingsView`                                                 | None                                   |
-| Stripe connection                         | `StripeSetupView`, `OfferWorkbenchView`                                    | None                                   |
-| Stripe catalog                            | `StripeSetupView`, `StripeCatalogView`, `OfferWorkbenchView`               | None                                   |
-| Offer lifecycle and configuration         | `OfferLibraryView`, `OfferWorkbenchView`, `OfferInstallView`, public offer | None for already initialized sessions  |
-| SessionRequest and owner summary          | `OwnerInboxView`, active-session counts in `OfferLibraryView`              | None                                   |
-| Customer resume and notification          | Summary update only                                                        | owner, customer, and diagnostics views |
-| Proposal, turn, decline, close, expiry    | Summary update only                                                        | owner, customer, and diagnostics views |
-| Agreement and Checkout                    | Summary update only                                                        | owner, customer, and diagnostics views |
-| Payment and fulfillment                   | Summary update only                                                        | owner, customer, and diagnostics views |
+| Event family                              | Organisation models affected                                  | Session models affected                |
+| ----------------------------------------- | ------------------------------------------------------------- | -------------------------------------- |
+| Organisation and notification preferences | owner shell state                                             | None                                   |
+| Stripe connection                         | `StripeSettings`, `OfferWorkbenchReadModel`                   | None                                   |
+| Stripe catalog                            | `StripeSettings`, `OfferWorkbenchReadModel`                   | None                                   |
+| Offer lifecycle and configuration         | Offer library, `OfferWorkbenchReadModel`, public offer        | None for already initialized sessions  |
+| SessionRequest and owner summary          | `OwnerInboxView`, active-session counts in `OfferLibraryView` | None                                   |
+| Customer resume and notification          | Summary update only                                           | owner, customer, and diagnostics views |
+| Proposal, turn, decline, close, expiry    | Summary update only                                           | owner, customer, and diagnostics views |
+| Agreement and Checkout                    | Summary update only                                           | owner, customer, and diagnostics views |
 
 An Offer update changes future public bootstrap and session authorization but
 does not mutate a Session DO's frozen offer snapshot. The table makes that
@@ -621,25 +522,22 @@ separation visible in frontend invalidation as well as domain logic.
 
 ## Required action coverage
 
-| Required action                          | Primary surface                        | Committed state shown by                   |
-| ---------------------------------------- | -------------------------------------- | ------------------------------------------ |
-| Sign in and establish owner organization | Clerk pages and onboarding             | authenticated Astro shell                  |
-| Choose verified owner notifications      | Notification settings                  | `NotificationSettingsView`                 |
-| Connect and complete Stripe setup        | Stripe setup                           | `StripeSetupView`                          |
-| Synchronize and inspect Products/Prices  | Stripe setup and Catalog               | `StripeSetupView`, `StripeCatalogView`     |
-| Create and edit an offer                 | Offer Workbench                        | `OfferWorkbenchView`                       |
-| Set policy, terms, and allowed origins   | Offer Workbench and Install            | workbench and install views                |
-| Activate, pause, or retire an offer      | Offer Workbench and Offer library      | workbench and library views                |
-| Install and test the widget              | Install                                | `OfferInstallView`, then `PublicOfferView` |
-| Submit email and Turnstile               | Customer launcher dialog               | initializing, then active customer view    |
-| Receive and open instant owner alert     | Email deep link, Haggle inbox          | `OwnerInboxView`, then `OwnerHaggleView`   |
-| Receive or resend customer resume link   | Active customer session                | `CustomerHaggleView`                       |
-| Make a customer or owner counteroffer    | Role-specific negotiation room         | role-specific session view                 |
-| Accept the exact current proposal        | Role-specific negotiation room         | agreement in both role-specific views      |
-| Decline, close, or expire                | Negotiation room and scheduler         | session views and owner inbox summary      |
-| Prepare or regenerate Checkout           | Customer and owner session state       | role-specific session view                 |
-| Confirm payment from webhook             | Agreement status in both session views | role-specific session view                 |
-| Inspect delivery or integration trouble  | Owner room and hidden diagnostics      | owner and diagnostics views                |
+| Required action                          | Primary surface                   | Committed state shown by                 |
+| ---------------------------------------- | --------------------------------- | ---------------------------------------- |
+| Sign in and establish owner organization | Clerk pages and onboarding        | authenticated Astro shell                |
+| Connect and complete Stripe setup        | required Home dialog              | owner-safe connection list               |
+| Synchronize and inspect Products/Prices  | Stripe Settings and Package stage | `OfferWorkbenchReadModel`                |
+| Create and edit an offer                 | Offer Workbench                   | `OfferWorkbenchView`                     |
+| Set policy, terms, and allowed origins   | Offer flow                        | `OfferWorkbenchReadModel`                |
+| Activate, pause, or retire an offer      | Offer Workbench and Offer library | workbench and library views              |
+| Submit email and Turnstile               | Customer launcher dialog          | initializing, then active customer view  |
+| Receive and open instant owner alert     | Email deep link, Haggle inbox     | `OwnerInboxView`, then `OwnerHaggleView` |
+| Receive or resend customer resume link   | Active customer session           | `CustomerHaggleView`                     |
+| Make a customer or owner counteroffer    | Role-specific negotiation room    | role-specific session view               |
+| Accept the exact current proposal        | Role-specific negotiation room    | agreement in both role-specific views    |
+| Decline, close, or expire                | Negotiation room and scheduler    | session views and owner inbox summary    |
+| Prepare or regenerate Checkout           | Customer and owner session state  | role-specific session view               |
+| Inspect delivery or integration trouble  | Owner room and hidden diagnostics | owner and diagnostics views              |
 
 ## Implementation order
 

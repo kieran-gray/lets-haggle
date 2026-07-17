@@ -1,7 +1,10 @@
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    queries::{haggle_session::HaggleSessionQuery, offer::OfferQuery},
+    queries::{
+        haggle_session::HaggleSessionQuery, offer::OfferQuery, stripe_catalog::StripeCatalogQuery,
+        stripe_connection::StripeConnectionQuery,
+    },
     routing::DoTarget,
 };
 
@@ -10,6 +13,8 @@ use crate::{
 pub enum ApiQuery {
     HaggleSession(HaggleSessionQuery),
     Offer(OfferQuery),
+    StripeCatalog(StripeCatalogQuery),
+    StripeConnection(StripeConnectionQuery),
 }
 
 impl ApiQuery {
@@ -17,6 +22,8 @@ impl ApiQuery {
         match self {
             Self::HaggleSession(query) => query.organisation_id(),
             Self::Offer(query) => query.organisation_id(),
+            Self::StripeCatalog(query) => query.organisation_id(),
+            Self::StripeConnection(query) => query.organisation_id(),
         }
     }
 
@@ -24,6 +31,8 @@ impl ApiQuery {
         match self {
             Self::HaggleSession(query) => query.routing_key(),
             Self::Offer(query) => query.routing_key(),
+            Self::StripeCatalog(query) => query.routing_key(),
+            Self::StripeConnection(query) => query.routing_key(),
         }
     }
 
@@ -31,6 +40,8 @@ impl ApiQuery {
         match self {
             Self::HaggleSession(query) => query.do_target(),
             Self::Offer(query) => query.do_target(),
+            Self::StripeCatalog(query) => query.do_target(),
+            Self::StripeConnection(query) => query.do_target(),
         }
     }
 }

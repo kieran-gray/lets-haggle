@@ -4,7 +4,8 @@ use lets_haggle_event_sourcing_rs::{EventEnvelope, EventMetadata, EventRowDecode
 use serde::{Deserialize, Serialize};
 
 use crate::organisation::write_side::domain::{
-    offer::OfferEvent, session_request::SessionRequestEvent,
+    offer::OfferEvent, session_request::SessionRequestEvent, stripe_catalog::StripeCatalogEvent,
+    stripe_connection::StripeConnectionEvent,
 };
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -12,6 +13,8 @@ use crate::organisation::write_side::domain::{
 pub enum DomainEvent {
     Offer(OfferEvent),
     SessionRequest(SessionRequestEvent),
+    StripeCatalog(StripeCatalogEvent),
+    StripeConnection(StripeConnectionEvent),
 }
 
 impl EventRowDecode for DomainEvent {
@@ -24,6 +27,14 @@ impl EventRowDecode for DomainEvent {
             "session_request" => DomainEvent::SessionRequest(
                 serde_json::from_str(&row.event_data)
                     .context("Could not deserialize session request event")?,
+            ),
+            "stripe_connection" => DomainEvent::StripeConnection(
+                serde_json::from_str(&row.event_data)
+                    .context("Could not deserialize Stripe connection event")?,
+            ),
+            "stripe_catalog" => DomainEvent::StripeCatalog(
+                serde_json::from_str(&row.event_data)
+                    .context("Could not deserialize Stripe catalog event")?,
             ),
             other => bail!("Unknown aggregate type: {other}"),
         };

@@ -33,6 +33,7 @@ urlencoding = "2.1"
 lets-haggle-event-sourcing-rs.workspace = true
 lets-haggle-workers-shared.workspace = true
 lets-haggle-cloud-core.workspace = true
+hmac = "0.12"
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 getrandom = { workspace = true, features = ["wasm_js"] }

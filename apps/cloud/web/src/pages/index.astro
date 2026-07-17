@@ -1,3 +1,283 @@
 ---
-return Astro.redirect("/haggles");
+import { env } from "cloudflare:workers";
+import Layout from "@/layouts/Layout.astro";
+import AppShell from "@/layouts/AppShell.astro";
+import Island from "@/components/Island.astro";
+import PageColumn from "@/components/PageColumn.astro";
+import { api, runSpecServer } from "@/lib/api";
+import {
+  haggleSpecs,
+  offerSpecs,
+  stripeConnectionSpecs,
+} from "@/lib/api/descriptors";
+import { routes } from "@/lib/routes";
+import {
+  completedInitialStripeSetup,
+  hasUsableStripeCatalog,
+} from "@/lib/stripe/readiness";
+
+const auth = Astro.locals.auth();
+const org = await api.organisations.active(auth);
+const token = await auth.getToken();
+const context = token
+  ? {
+      backend: env.BACKEND,
+      token,
+      orgId: org.id,
+      publicUrl: env.PUBLIC_URL,
+    }
+  : null;
+
+const results = context
+  ? await Promise.allSettled([
+      runSpecServer(context, stripeConnectionSpecs.list()),
+      runSpecServer(context, offerSpecs.list()),
+      runSpecServer(context, haggleSpecs.list()),
+    ])
+  : [];
+
+const connectionResult = results[0];
+const offerResult = results[1];
+const haggleResult = results[2];
+const initialConnections =
+  connectionResult?.status === "fulfilled" ? connectionResult.value : null;
+const offers = offerResult?.status === "fulfilled" ? offerResult.value : [];
+const inbox =
+  haggleResult?.status === "fulfilled" ? haggleResult.value : { rows: [] };
+const ownerTurns = inbox.rows.filter(
+  (row) => row.lifecycle === "active" && row.turn === "owner",
+);
+const activeHaggles = inbox.rows.filter(
+  (row) => row.lifecycle === "active",
+).length;
+const activeOffers = offers.filter(
+  (offer) => offer.lifecycle === "active",
+).length;
+const stripeSetupComplete = completedInitialStripeSetup(
+  initialConnections ?? [],
+);
+const stripeUsable = hasUsableStripeCatalog(initialConnections ?? []);
+const firstOffer = offers.length === 0;
+const nextHref = ownerTurns.length
+  ? routes.haggles
+  : firstOffer
+    ? routes.newOffer
+    : routes.offers;
+const nextLabel = ownerTurns.length
+  ? `Review ${ownerTurns.length === 1 ? "the offer" : `${ownerTurns.length} offers`}`
+  : firstOffer
+    ? "Create your first offer"
+    : "View offers";
+const metrics = [
+  { label: "Your turn", value: ownerTurns.length },
+  { label: "Active haggles", value: activeHaggles },
+  { label: "Active offers", value: activeOffers },
+];
 ---
+
+<Layout
+  title="Home · Lets Haggle"
+  description="See what needs your attention and move the next offer toward agreement."
+>
+  <AppShell breadcrumb={[{ label: "Home" }]} org={org}>
+    <PageColumn>
+      <header class="grid gap-5 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
+        <div>
+          <p
+            class="text-primary font-mono text-[10px] font-semibold tracking-[0.16em] uppercase"
+          >
+            Owner desk
+          </p>
+          <h1 class="mt-2 text-2xl font-semibold tracking-tight text-balance">
+            {org.name ? `${org.name}'s next move` : "Your next move"}
+          </h1>
+          <p
+            class="text-base-content/55 mt-2 max-w-2xl text-sm leading-6 text-pretty"
+          >
+            Start with the decision that moves a customer closer to one exact
+            agreement.
+          </p>
+        </div>
+        <a href={nextHref} class="btn btn-primary btn-sm min-h-11">
+          {nextLabel}
+        </a>
+      </header>
+
+      {
+        initialConnections !== null && !stripeUsable && offers.length > 0 && (
+          <section class="border-warning/35 bg-warning/8 grid gap-3 border p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+            <div>
+              <p class="text-warning text-sm font-semibold">
+                Stripe needs attention
+              </p>
+              <p class="text-base-content/55 mt-1 text-xs leading-5">
+                Existing offers and haggles remain available. Reconnect before
+                preparing new Stripe Checkout sessions.
+              </p>
+            </div>
+            <a
+              href={routes.stripeSettings}
+              class="btn btn-outline btn-sm min-h-10"
+            >
+              Review Stripe
+            </a>
+          </section>
+        )
+      }
+
+      <section
+        class="border-base-300 bg-base-content text-base-100 grid overflow-hidden border lg:grid-cols-[minmax(0,1.5fr)_minmax(18rem,0.7fr)]"
+      >
+        <div class="p-6 sm:p-8">
+          <p
+            class="text-base-100/55 font-mono text-[10px] font-semibold tracking-[0.16em] uppercase"
+          >
+            {
+              ownerTurns.length
+                ? "Your turn"
+                : firstOffer
+                  ? "First agreement"
+                  : "Desk clear"
+            }
+          </p>
+          <h2
+            class="mt-3 max-w-2xl text-xl font-semibold tracking-tight text-balance sm:text-2xl"
+          >
+            {
+              ownerTurns.length
+                ? `${ownerTurns.length} ${ownerTurns.length === 1 ? "customer is" : "customers are"} waiting for your answer`
+                : firstOffer
+                  ? "Turn a Stripe Product into an offer customers can negotiate"
+                  : "Your active offers are ready for the next customer"
+            }
+          </h2>
+          <p
+            class="text-base-100/60 mt-3 max-w-xl text-sm leading-6 text-pretty"
+          >
+            {
+              ownerTurns.length
+                ? "Open the latest proposal first. The changed terms and exact total lead the decision."
+                : firstOffer
+                  ? "Choose a Product and Price, decide what can move, then share the customer experience."
+                  : "Create another offer or wait for a customer to make the next move."
+            }
+          </p>
+          <a
+            href={nextHref}
+            class="btn bg-base-100 text-base-content hover:bg-base-100/90 border-base-100 btn-sm mt-6 min-h-11"
+          >
+            {nextLabel}
+          </a>
+        </div>
+
+        <div
+          class="border-base-100/12 bg-base-100/5 grid grid-cols-3 border-t lg:grid-cols-1 lg:border-t-0 lg:border-l"
+        >
+          {
+            metrics.map((metric) => (
+              <div class="border-base-100/12 min-w-0 border-r p-4 last:border-r-0 lg:border-r-0 lg:border-b lg:last:border-b-0">
+                <strong class="block font-mono text-xl tabular-nums">
+                  {metric.value}
+                </strong>
+                <span class="text-base-100/50 mt-1 block text-[10px] tracking-[0.1em] uppercase">
+                  {metric.label}
+                </span>
+              </div>
+            ))
+          }
+        </div>
+      </section>
+
+      <section class="grid gap-4 lg:grid-cols-2">
+        <article class="border-base-300 bg-base-100 border p-5 sm:p-6">
+          <div class="flex items-start justify-between gap-4">
+            <div>
+              <p
+                class="text-base-content/40 font-mono text-[10px] tracking-[0.14em] uppercase"
+              >
+                Offers
+              </p>
+              <h2 class="mt-2 text-base font-semibold">
+                {firstOffer ? "Build the first package" : "Offer library"}
+              </h2>
+            </div>
+            <span
+              class="border-base-300 bg-base-200/60 grid size-9 place-items-center border font-mono text-xs"
+            >
+              {offers.length}
+            </span>
+          </div>
+          <p class="text-base-content/55 mt-3 text-sm leading-6 text-pretty">
+            {
+              firstOffer
+                ? "Imported Stripe amounts stay exact while you define the quantities, options, and private limits a customer may negotiate."
+                : "Review drafts, pause a public offer, or prepare another customer entry point."
+            }
+          </p>
+          <a
+            href={firstOffer ? routes.newOffer : routes.offers}
+            class="text-primary mt-5 inline-flex min-h-11 items-center text-sm font-semibold"
+          >
+            {firstOffer ? "Create offer" : "Open offers"} →
+          </a>
+        </article>
+
+        <article class="border-base-300 bg-base-100 border p-5 sm:p-6">
+          <div class="flex items-start justify-between gap-4">
+            <div>
+              <p
+                class="text-base-content/40 font-mono text-[10px] tracking-[0.14em] uppercase"
+              >
+                Haggles
+              </p>
+              <h2 class="mt-2 text-base font-semibold">
+                {
+                  inbox.rows.length === 0
+                    ? "Waiting for the first customer"
+                    : "Negotiation inbox"
+                }
+              </h2>
+            </div>
+            <span
+              class="border-base-300 bg-base-200/60 grid size-9 place-items-center border font-mono text-xs"
+            >
+              {inbox.rows.length}
+            </span>
+          </div>
+          <p class="text-base-content/55 mt-3 text-sm leading-6 text-pretty">
+            {
+              inbox.rows.length === 0
+                ? "Once an offer is active, customer proposals arrive here with the exact total and next action."
+                : ownerTurns.length
+                  ? "Start with the proposals waiting for your reply."
+                  : "No customer is waiting for your reply right now."
+            }
+          </p>
+          <a
+            href={routes.haggles}
+            class="text-primary mt-5 inline-flex min-h-11 items-center text-sm font-semibold"
+          >
+            Open haggles →
+          </a>
+        </article>
+      </section>
+    </PageColumn>
+
+    <Island
+      name="RequiredStripeSetup"
+      props={{ org, initialConnections }}
+      compact
+    >
+      {
+        !stripeSetupComplete ? (
+          <div
+            class="bg-base-200/75 fixed inset-0 z-50 grid place-items-center backdrop-blur-sm"
+            aria-label="Checking required setup"
+          >
+            <span class="loading loading-spinner loading-lg text-primary" />
+          </div>
+        ) : null
+      }
+    </Island>
+  </AppShell>
+</Layout>

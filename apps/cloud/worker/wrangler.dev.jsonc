@@ -12,6 +12,12 @@
     "port": 8000,
   },
   "workers_dev": false,
+  "secrets": {
+    "required": [
+      "NANGO_SECRET_KEY",
+      "NANGO_WEBHOOK_SECRET",
+    ],
+  },
   "services": [
     {
       "binding": "AUTH_SERVICE_API",
@@ -53,5 +59,8 @@
     "DEFAULT_BATCH_SIZE": "10000",
     "HAGGLE_GATEWAY_SECRET": "local-demo-gateway-secret",
     "HAGGLE_MERCHANT_AGREEMENT_KEYS": "[{\"key\":\"local-demo-merchant-agreement-key\",\"organisation_id\":\"org_demo\"}]",
+    "NANGO_STRIPE_LIVE_INTEGRATION_ID": "stripe-app-sandbox-external-live",
+    "NANGO_STRIPE_SANDBOX_APP_DOMAIN": "chnlink_61V3fRUbefthoypKa416zEfrFSiMCMJc",
+    "NANGO_STRIPE_LIVE_APP_DOMAIN": "chnlink_61V3fRUbefthoypKa416zEfrFSiMCMJc",
   },
 }

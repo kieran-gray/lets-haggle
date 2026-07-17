@@ -1,0 +1,19 @@
+{
+	"$schema": "../../../node_modules/wrangler/config-schema.json",
+	"name": "lets-haggle-marketing-web",
+	"main": "@astrojs/cloudflare/entrypoints/server",
+	"compatibility_date": "2026-06-05",
+	"compatibility_flags": ["global_fetch_strictly_public", "nodejs_compat"],
+	"observability": {
+		"enabled": true
+	},
+	"workers_dev": false,
+	"route": {
+		"pattern": "lets-haggle.com",
+		"custom_domain": true
+	},
+	"assets": {
+		"binding": "ASSETS",
+		"directory": "dist/client"
+	}
+}

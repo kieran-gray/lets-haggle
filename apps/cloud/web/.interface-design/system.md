@@ -8,8 +8,10 @@ obvious and serious enough for a recurring agreement. The owner is usually a
 time-poor merchant who needs to publish a safe offer or answer a customer without
 learning the underlying event, Stripe, or projection model.
 
-Primary navigation contains only `Haggles` and `Offers`. Integration, install,
-appearance, terms, and payment choices stay in the context of an offer.
+Primary navigation contains `Home`, `Haggles`, and `Offers`. Organisation-wide
+Stripe maintenance controls live in the bottom Settings menu. Install,
+appearance, terms, and offer-specific payment choices stay in the context of an
+offer.
 
 ## Domain and signature
 
@@ -25,10 +27,15 @@ appearance, terms, and payment choices stay in the context of an offer.
 ## Hierarchy
 
 - One decision or action dominates each view.
-- Offers use a five-stage flow: Payment, Package, Flexibility, Customer access,
-  Review.
-- New offers progress sequentially. Existing offers open on Review and allow
-  direct navigation to any stage.
+- Offers use a five-stage flow: Product, Offer details, Flexibility, Customer
+  access, Review.
+- First run lands on Home and uses a non-dismissable required Stripe dialog until
+  the organisation imports one active fixed one-time, monthly, or yearly Price.
+  New Offers require one active connection with an imported catalog and bind it
+  automatically.
+- New offers progress sequentially and cannot leave Product without a usable
+  package. Existing offers open on Review and allow direct navigation to any
+  stage.
 - The active step uses weight, contrast, and space. Completed steps remain quiet.
 - Money is always tabular and visually stronger than metadata.
 - Haggles order information by actionability: current change, current total,
@@ -98,6 +105,24 @@ Color communicates state. It is never decorative.
   text, never color alone.
 - Offer list row: next action and commercial total lead; version and technical
   metadata stay hidden from the default view.
+- Stripe Settings: one organisation-wide surface for connect, reconnect, catalog
+  refresh, and disconnect. Its readiness chain is `Account → Catalog → Offers`.
+- Required Stripe setup: full-page native dialog on Home, one focal action per
+  state, explicit test or live catalog choice, inline OAuth and import progress,
+  and `Account → Catalog → First offer` rail. First successful import releases it
+  permanently; later connection attention never blocks existing work.
+- First-run Stripe gate: if no usable imported catalog exists, creating an Offer
+  becomes a focused setup handoff to Settings rather than rendering a disabled
+  form.
+- Imported Stripe selection: the active connection is automatic. Product begins
+  with one combined Product and Price choice across every supported active fixed
+  Price. The first choice derives the Offer name when blank, currency, cadence,
+  imported item, and immutable amount in one update. Additional Products are
+  filtered to the established currency and cadence. Offer details treats Stripe
+  billing fields as read-only source data and sends changes back to Product.
+- Merchant-managed handoff remains a quiet secondary path from Product and Offer
+  details. It keeps the imported commercial description as an editable starting
+  point while removing Stripe catalog references.
 - Deal Spine: dark graphite strip, warm-paper text, exact total in mono, and a
   compact statement of what can move or whose turn is next.
 

@@ -14,6 +14,10 @@ use crate::ingress::{
             },
             offers::handle_public_offer,
             queries::handle_query,
+            stripe_nango::{
+                handle_nango_abort, handle_nango_reconnect, handle_nango_session,
+                handle_nango_webhook,
+            },
             websocket::{handle_org_websocket_connect, handle_session_websocket_connect},
         },
     },
@@ -29,6 +33,19 @@ pub fn create_router(app_state: AppState) -> Router<'static, AppState> {
             authenticated(handle_query, req, ctx)
         })
         .options("/api/v1/query", create_options_handler)
+        .post_async("/api/v1/stripe/nango/session", |req, ctx| {
+            authenticated(handle_nango_session, req, ctx)
+        })
+        .options("/api/v1/stripe/nango/session", create_options_handler)
+        .post_async("/api/v1/stripe/nango/reconnect", |req, ctx| {
+            authenticated(handle_nango_reconnect, req, ctx)
+        })
+        .options("/api/v1/stripe/nango/reconnect", create_options_handler)
+        .post_async("/api/v1/stripe/nango/abort", |req, ctx| {
+            authenticated(handle_nango_abort, req, ctx)
+        })
+        .options("/api/v1/stripe/nango/abort", create_options_handler)
+        .post_async("/api/v1/stripe/nango/webhook", handle_nango_webhook)
         .get_async("/api/v1/public/offers/:offer_id", handle_public_offer)
         .get_async(
             "/api/v1/agreements/:agreement_id",

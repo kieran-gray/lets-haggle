@@ -437,6 +437,9 @@ fn validate_checkout(
     if configuration.checkout.mode != OfferCheckoutMode::StripeHosted {
         return Ok(());
     }
+    if for_activation && configuration.checkout.stripe_connection_id.is_none() {
+        return invalid("Stripe Checkout requires a verified Stripe connection");
+    }
     let connected_account = configuration
         .checkout
         .stripe_connected_account_id
@@ -464,9 +467,11 @@ fn validate_checkout(
     }
     if for_activation
         && configuration.catalog_snapshot.iter().any(|item| {
-            item.stripe_product_id
-                .as_deref()
-                .is_none_or(|value| !is_stripe_product_id(value))
+            item.stripe_catalog_price_id.is_none()
+                || item
+                    .stripe_product_id
+                    .as_deref()
+                    .is_none_or(|value| !is_stripe_product_id(value))
                 || item.unit_amount <= 0
         })
     {
@@ -537,12 +542,14 @@ mod tests {
             billing_interval: Some(BillingInterval::Month),
             checkout: OfferCheckoutConfiguration {
                 mode: OfferCheckoutMode::MerchantManaged,
+                stripe_connection_id: None,
                 stripe_connected_account_id: None,
                 success_url: None,
                 cancel_url: None,
             },
             catalog_snapshot: vec![OfferCatalogItemSnapshot {
                 item_id: "itm_platform".into(),
+                stripe_catalog_price_id: None,
                 stripe_product_id: Some("prod_123".into()),
                 stripe_price_id: Some("price_123".into()),
                 name: "Platform".into(),

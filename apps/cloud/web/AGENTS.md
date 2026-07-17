@@ -20,4 +20,5 @@ Cloudflare Worker with React islands for offer editing and live negotiation.
   session realtime stays in the haggle desk.
 - Errors retain the current screen through `DataView`, `DataError`, and toasts.
 - Customer-facing copy avoids em and en dashes and does not claim payment state.
-- The primary product navigation is Haggles and Offers.
+- The primary product navigation is Haggles and Offers. Organisation-wide
+  integration controls live in the Settings menu.

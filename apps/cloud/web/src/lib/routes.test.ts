@@ -8,6 +8,7 @@ describe("product routes", () => {
   });
 
   it("exposes only implemented product sections", () => {
-    expect(PRODUCT_SECTIONS).toEqual(["/haggles", "/offers"]);
+    expect(PRODUCT_SECTIONS).toEqual(["/", "/haggles", "/offers", "/settings"]);
+    expect(routes.stripeSettings).toBe("/settings/stripe");
   });
 });

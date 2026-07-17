@@ -1,247 +1,294 @@
 # Stripe integration
 
-## Recommendation
+## Decision
 
-Use Stripe Connect with Standard connected accounts and create direct charges on
-the offer owner's account. Lets Haggle should be a software platform, not the
-merchant of record.
+Lets Haggle installs a Stripe App into a merchant's existing Stripe account with
+OAuth 2.0. Nango provides the authorization UI, stores and refreshes the OAuth
+credentials, and proxies authenticated Stripe API requests.
 
-For a direct charge, the payment object belongs to the connected account, the
-connected merchant's branding appears in Checkout, and the connected merchant is
-responsible for refunds and chargebacks. Stripe documents direct charges as a fit
-for SaaS platforms and supports creating Checkout Sessions for the connected
-account with the `Stripe-Account` header. See
-[Stripe's direct charge guide](https://docs.stripe.com/connect/direct-charges)
-and [Connect account types](https://docs.stripe.com/connect/accounts).
+This is not a Stripe Connect onboarding flow. Lets Haggle does not create connected
+accounts, embed payment infrastructure, move money between accounts, or take an
+application fee. Stripe Connect and Express remain outside the first release.
 
-This choice needs legal and commercial confirmation before implementation. The
-charge type determines merchant-of-record presentation, payment liability, data
-visibility, refunds, disputes, and fees.
+Use Nango's channel-aware Stripe App provider for Stripe External Test links. The
+control plane supplies the link's `chnlink_...` App Domain and Lets Haggle's
+public Nango callback as headless connection configuration when it creates the
+Connect Session. The connection-specific `webhook_url` bypasses the shared Nango
+environment webhook destinations, allowing the environment to be shared with
+other products safely. Live External Test currently uses the
+`stripe-app-sandbox-external-live` integration ID with live credentials. After
+Stripe publishes the app, new live connections can switch to `stripe-app`
+without an App Domain.
+
+Stripe's OAuth redirect URI is Nango's callback. The browser receives only a
+short-lived Nango Connect Session token and never receives a Stripe or Nango
+secret. The Nango provider-config key used to authorize each account is persisted
+with that connection so reconnect, catalog synchronization, and Checkout continue
+to use the same credentials after the default live integration changes.
+
+References:
+
+- [Nango Stripe App integration](https://nango.dev/docs/integrations/all/stripe-app)
+- [Stripe App OAuth](https://docs.stripe.com/stripe-apps/api-authentication/oauth)
+- [Stripe App permissions](https://docs.stripe.com/stripe-apps/reference/permissions)
+
+## Responsibility boundary
+
+Lets Haggle ends at one of two states:
+
+1. a Stripe-hosted Checkout Session is ready for the exact accepted agreement; or
+2. the immutable agreement is available to the merchant's own payment flow.
+
+The merchant owns payment webhooks, payment state, receipts, fulfilment, refunds,
+disputes, tax configuration, and subscription lifecycle. Lets Haggle has no
+`paid` state and does not consume Checkout completion, PaymentIntent, invoice,
+subscription, refund, or dispute events.
+
+Success and cancel URLs are navigation only. Returning from Stripe cannot prove
+payment or change the accepted agreement.
+
+## Stripe App permissions
+
+Start with the smallest permission set that supports account verification,
+catalog reads, and Checkout creation:
+
+- `account_read`
+- `product_read`
+- `plan_read`
+- `checkout_session_read`
+- `checkout_session_write`
+
+The exact manifest must be verified in a Stripe sandbox. Do not add Customer,
+Charge, PaymentIntent, subscription-management, refund, dispute, or webhook write
+permissions unless Checkout creation fails without a documented permission.
 
 ## Connection lifecycle
 
-1. The authenticated owner starts Stripe Connect onboarding from the dashboard.
-2. `RequestStripeOnboarding` emits `StripeOnboardingRequested`; the Organisation
-   process manager queues the external Stripe operation.
-3. The Workflows Worker creates or links the connected account and Account Link
-   using server-side Stripe credentials, then reports a resolved result command.
-4. The Organisation DO records only the Stripe connected account ID, mode, status,
-   and capabilities. Offer aggregates in that same DO reference the account and
-   the relevant catalog snapshot. No aggregate stores a merchant secret key.
-5. A process-manager effect strongly registers connected account ID to Organisation
-   DO routing in the Stripe route registry.
-6. Connect webhooks keep `charges_enabled`, connection, and requirements state
-   current.
-7. Offers cannot become active until the account can create the required payment
-   or subscription mode.
-8. `account.application.deauthorized` or a disabled account suspends new sessions
-   and marks active sessions as needing owner attention before Checkout.
+The Organisation Durable Object owns one deterministic `StripeConnection`
+aggregate per organisation and environment.
 
-Account Links are short-lived bearer URLs. Store only ciphertext and expiry in the
-event stream and decrypt them in the authenticated redirect route. The full flow is
-defined in [EVENT_SOURCING_FLOWS.md](EVENT_SOURCING_FLOWS.md).
+```text
+stripe_connection_id
+organisation_id
+environment: sandbox | live
+state: pending | active | auth_error | disconnected
+provider_config_key
+nango_connection_id
+stripe_account_id
+display_name
+last_error_code
+```
 
-Test and live data are separate. A live `offer_id` must never resolve a test-mode
-connected account or catalog object.
+The owner desk requests a Nango Connect Session from the control plane and opens
+Nango's authorization window. Nango sends a signed authorization lifecycle
+callback to:
 
-## Catalog model
+```text
+POST /api/v1/stripe/nango/webhook
+```
 
-Stripe Product and Price objects are useful inputs, but they are not the complete
-Lets Haggle domain.
+The control plane verifies `X-Nango-Hmac-Sha256` over the raw body, checks the
+organisation, environment, provider, and deterministic connection tags, then
+calls `GET /v1/account` through Nango. The connection becomes active only after
+that response supplies a valid Stripe account ID.
 
-An owner imports selected active Products and Prices from the connected account.
-Lets Haggle stores stable internal item IDs plus a catalog snapshot:
+Reauthorization may replace the Nango connection ID but cannot switch an existing
+internal connection to another Stripe account. A different account requires an
+explicit disconnect and new connection lifecycle. Duplicate successful callbacks
+are idempotent and do not start redundant catalog synchronizations.
 
-- Stripe connected account ID
-- Product ID and display snapshot
-- baseline Price ID
-- currency, tax behavior, recurring interval, and amount
-- negotiation policy
-- entitlement or provisioning mapping
-- last synchronized Stripe object version or timestamp
+OAuth access and refresh tokens never enter browser state, commands, events,
+projections, queue jobs, or application logs.
 
-Stripe Price amounts cannot be edited after creation. Stripe recommends creating a
-new Price and archiving the old one. That makes a synchronized snapshot and drift
-handling essential. See [Manage products and prices](https://docs.stripe.com/products-prices/manage-prices).
+## Catalog synchronization
 
-Connect webhooks for connected-account activity mark the Organisation DO's catalog
-aggregate dirty. Its process-manager effect retrieves a current bounded catalog
-snapshot and reports it with a result command. Offer and live-session snapshots are
-never mutated by the refresh. Webhooks are not ordered, so the integration
-retrieves current objects when order matters.
+Authorization starts the first Product and Price synchronization. An owner can
+request another synchronization from Stripe Settings at any time. Requests are
+coalesced while a synchronization is active.
+
+The Workflows Worker uses the Nango proxy to retrieve every bounded page of:
+
+- `GET /v1/account`
+- `GET /v1/products?limit=100`
+- `GET /v1/prices?limit=100`
+
+The account is verified again before data is accepted. Products and Prices are
+normalized into a maximum of 1,000 objects of each type and returned in one
+internal result command. The Organisation publishes the new snapshot atomically.
+A failed synchronization leaves the previous complete snapshot intact.
+
+Each imported Product and Price receives a deterministic, connection-scoped
+internal UUID. Owner queries expose those internal IDs and safe display fields,
+not the external Stripe IDs used to execute Checkout.
+
+Lets Haggle does not subscribe to Product or Price webhooks. The merchant changes
+its catalog in Stripe and deliberately presses `Refresh catalog` when Lets Haggle
+should import the new state. A scheduled refresh can be added later without
+changing the aggregate contract.
+
+## Offer selection and snapshots
+
+Stripe authorization is organisation setup, not Offer setup:
+
+1. first run opens the required Stripe setup dialog on Home;
+2. Stripe Settings owns connect, reconnect, refresh, and disconnect;
+3. a new Offer automatically binds the active usable internal connection;
+4. Product initially lists every imported active positive fixed one-time,
+   monthly, or yearly Price without constraining the choice to a placeholder
+   currency or cadence;
+5. choosing the first Price derives the Offer name when blank, currency, billing
+   cadence, Product snapshot, immutable amount, price bounds, and connection in
+   one update;
+6. additional Products list only Prices matching the established currency and
+   cadence, while Offer details presents Stripe billing fields as source data;
+7. the Organisation resolves the internal connection and catalog Price IDs before
+   the Offer command reaches the aggregate.
+
+The browser cannot author the Stripe account, Product, Price, or imported list
+amount. Browser-supplied external values are ignored and replaced from the current
+Organisation-owned snapshot. Resolution also rejects:
+
+- a catalog item from another connection;
+- an inactive Product or Price;
+- a custom Price without a fixed positive amount;
+- a currency mismatch;
+- a one-time versus recurring mismatch;
+- a recurring interval other than one matching month or year.
+
+The resolved Offer event stores the verified account and Product references needed
+to freeze a future Session. Later catalog refreshes never rewrite an existing
+Offer event, Session, proposal, or agreement.
+
+Merchant-managed offers keep their owner-authored commercial items and clear all
+Stripe connection and catalog references.
 
 ## Turning an agreement into Checkout
 
-Stripe Checkout accepts inline `price_data`, including for a mixed subscription
-cart. This means Lets Haggle can create line items from an external, negotiated
-agreement without creating a permanent Price for every counteroffer. Stripe
-documents both stored Price IDs and inline `price_data` in
-[How Checkout works](https://docs.stripe.com/payments/checkout/how-checkout-works).
-
-The integration Worker builds the request only from the frozen agreement:
+Checkout is built only from the frozen Session agreement and its persisted
+Checkout attempt. The job contains:
 
 ```text
-connected account: agreement.stripe_connected_account_id
-mode: payment or subscription
-line_items[n].price_data.product: imported Stripe Product ID
-line_items[n].price_data.currency: agreement currency
-line_items[n].price_data.unit_amount: agreed integer minor amount
-line_items[n].price_data.recurring: agreed cadence, when recurring
-line_items[n].quantity: agreed quantity
-customer_email: omitted in the MVP; Stripe Checkout collects the payer email
+organisation and session identity
+agreement identity, version, and terms hash
+internal Stripe connection ID
+verified Stripe account ID frozen by the Offer
+billing mode, interval, and currency
+imported Product reference per line
+agreed quantity and integer minor-unit amount per line
+merchant success and cancel URLs
+attempt and stable idempotency key
+```
+
+Before making the POST, Workflows resolves the current connection through an
+internal-only Organisation query. It requires an active connection and verifies
+that its Stripe account still equals the frozen account. It then sends the existing
+form-encoded Checkout body through:
+
+```text
+POST https://api.nango.dev/proxy/v1/checkout/sessions
+Provider-Config-Key: {connection.provider_config_key}
+Connection-Id: {nango_connection_id}
+Content-Type: application/x-www-form-urlencoded
+nango-proxy-idempotency-key: {stable_checkout_key}
+```
+
+Nango replaces its own Authorization header with the merchant OAuth credential
+and forwards the prefixed idempotency header to Stripe. There is no platform
+Stripe secret and no `Stripe-Account` header.
+
+The Checkout form uses inline `price_data`:
+
+```text
+mode: payment | subscription
+line_items[n].price_data.product: resolved imported Product ID
+line_items[n].price_data.currency: accepted agreement currency
+line_items[n].price_data.unit_amount: accepted integer minor amount
+line_items[n].price_data.recurring.interval: accepted cadence, when recurring
+line_items[n].quantity: accepted quantity
+metadata.haggle_agreement_id: opaque agreement ID
+metadata.haggle_agreement_version: immutable agreement version
+metadata.haggle_terms_hash: canonical agreement hash
 metadata.haggle_session_id: opaque session ID
-metadata.agreement_version: immutable agreement version
-metadata.terms_hash: canonical agreement hash
-success_url and cancel_url: allowlisted merchant-configured HTTPS routes
 ```
 
-The browser never submits a Stripe amount, Product ID, connected account ID,
-application fee, success URL, cancel URL, or metadata value. Stripe metadata carries
-only the opaque agreement ID, agreement version, and terms hash needed by the
-merchant to retrieve the accepted manifest.
+References:
 
-## Idempotency
+- [Nango proxy POST requests](https://nango.dev/docs/reference/backend/http-api/proxy/post)
+- [Stripe Checkout Sessions](https://docs.stripe.com/api/checkout/sessions/create)
+- [Stripe idempotent requests](https://docs.stripe.com/api/idempotent_requests)
 
-Use a stable Stripe idempotency key for one agreement attempt:
+## Idempotency and failure handling
 
-```text
-checkout:{environment}:{connected_account_id}:{session_id}:{agreement_version}:{attempt}
-```
+The Session persists the Checkout attempt and idempotency key before publishing
+the commerce job. Duplicate queue deliveries reuse the identical form body and
+key. Stripe therefore returns one logical Checkout Session for one agreement
+attempt, while the Session ledger remains authoritative if Stripe later prunes
+its idempotency record.
 
-Persist the attempt before making the POST. A retry must use identical parameters.
-Stripe accepts idempotency keys on POST requests and returns the first saved result
-for a repeated key. Keys may be removed after at least 24 hours, so the Session DO's
-own checkout ledger is still required. See
-[Stripe idempotent requests](https://docs.stripe.com/api/idempotent_requests).
+Retryable failures:
 
-Only one non-expired Checkout Session may be current for an agreement. Multiple
-button presses return that URL. Regeneration uses a new `attempt` only after the
-prior Checkout Session is confirmed expired or unusable.
+- network and proxy transport failures;
+- rate limiting;
+- Nango or Stripe server errors;
+- Organisation resolution failures caused by transient service errors.
 
-## Payment ownership boundary
+Merchant-attention failures:
 
-The success redirect is not payment proof. Lets Haggle does not consume payment,
-invoice, refund, dispute, or subscription webhooks and does not expose a `paid`
-session state. Creating Checkout and returning from it records only that the exact
-agreement was made available to the merchant-owned payment flow.
+- missing, inactive, or mismatched Stripe connection;
+- expired or revoked authorization;
+- invalid Checkout configuration;
+- rejected Product, currency, cadence, or amount;
+- a successful response without a Checkout URL.
 
-The connected merchant handles its own Stripe event destinations, fulfilment,
-refunds, disputes, and subscription lifecycle. Lets Haggle retains a minimal
-Connect webhook endpoint for integration maintenance only:
-
-- `account.updated`
-- `account.application.deauthorized`
-- Product and Price changes used to mark the connected catalog dirty
-
-Those events route by connected account ID through the strong Stripe route
-registry. Verify their raw-body signatures, deduplicate provider event IDs, and
-retrieve current Stripe state when ordering matters. See
-[Connect webhooks](https://docs.stripe.com/connect/webhooks) and
-[Stripe's webhook guide](https://docs.stripe.com/webhooks).
-
-If a later product explicitly offers payment tracking, it must be designed as a
-new bounded context. A Checkout redirect or browser-supplied callback can never be
-promoted into payment authority.
+An attention result never changes the agreement. It records a safe reason code
+and leaves payment resolution with the merchant.
 
 ## Authenticated agreement handoff
 
-Each accepted proposal produces one immutable merchant agreement resource. The
-merchant can use it in either of two modes:
-
-1. `stripe_checkout`: Lets Haggle creates direct-charge Checkout on the connected
-   account and includes the opaque agreement identity in Stripe metadata.
-2. `merchant_handoff`: Lets Haggle creates no Checkout. The merchant retrieves the
-   same resource and constructs its own payment or order flow.
-
-The server-to-server endpoint is scoped to the owning organisation and requires a
-merchant integration credential:
+Both Checkout modes produce the same immutable agreement resource:
 
 ```text
 GET /api/v1/agreements/{agreement_id}
 Authorization: Bearer {merchant_integration_key}
 ```
 
-The response contains:
+The credential is scoped to one organisation. Unknown agreements, wrong
+credentials, and cross-organisation access share the same not-found response.
+The resource contains the accepted commercial manifest and omits negotiation
+limits, participant credentials, decrypted contact details, and mutable Offer
+state.
 
-- opaque agreement, offer, and session references
-- agreement version and acceptance timestamp
-- immutable line items, quantities, negotiated integer minor amounts, and totals
-- currency, billing mode, recurring interval, and tax treatment
-- terms version, canonical terms hash, and quote expiry
-- connected account and imported Product references when applicable
-
-It excludes hidden negotiation limits, participant credentials, decrypted contact
-details, and mutable Offer state. A credential can read only agreements owned by
-its organisation. The merchant uses the opaque agreement reference from Checkout
-metadata when processing its own Stripe webhook.
-
-Payment does not answer what a merchant should provision. The agreement endpoint
-is therefore a commercial manifest, not a fulfilment instruction or payment-status
-API. Merchants map its item and entitlement terms into their own order system.
+For Stripe-hosted Checkout, opaque agreement identity in Stripe metadata lets the
+merchant retrieve this resource from its own payment webhook handler. For
+merchant-managed mode, the merchant uses the resource to build its own payment or
+order flow.
 
 ## First-release restrictions
 
-- one currency per offer and session
-- one recurring interval per subscription basket
-- recurring flat items plus optional one-time setup items
-- no physical goods or shipping
-- no existing subscription modifications or prorations
-- no coupons or promotion-code stacking
-- no customer-supplied Product or Price IDs
-- no zero or negative prices unless an explicit free-checkout design is added
-- no metered overage Price creation from a negotiated proposal
-- no tax-exclusive headline if the target jurisdiction requires a total price
+- one currency per Offer and Session;
+- one recurring interval per subscription basket;
+- one-time or flat monthly/yearly recurring Prices;
+- no mixed recurring and one-time basket;
+- no physical goods or shipping;
+- no subscription modifications or prorations;
+- no coupons or promotion-code stacking;
+- no customer-supplied Product or Price IDs;
+- no zero, negative, tiered, metered, or custom-unit Prices;
+- no application fee or Lets Haggle transaction revenue;
+- no creation or editing of merchant Products and Prices.
 
-Usage allowances and caps can be part of the deal manifest in the first release,
-but the merchant must enforce them. Native Stripe meter configuration can be a
-later phase after its lifecycle, corrections, and invoice behavior are designed.
+## Release gate
 
-## Tax, invoices, refunds, and disputes
+Code-level tests cover deterministic identities, callback signatures, account
+mismatch, atomic catalog replacement, browser-forgery replacement, frozen
+Checkout construction, Nango form encoding, forwarded idempotency header naming,
+and repeated command behavior.
 
-The offer configuration must state whether prices include or exclude applicable
-tax and how Stripe Tax is configured on the connected account. The final review
-must display all unavoidable charges that can be known at that point. UK CMA
-guidance requires complete, accurate total prices and prohibits hiding mandatory
-fees until later. See [CMA price transparency guidance](https://www.gov.uk/government/publications/price-transparency-cma209/providing-clear-and-accurate-information-about-prices-summary).
+Release still requires a credentialed Stripe sandbox exercise proving:
 
-The connected merchant owns:
-
-- tax registrations and tax settings
-- invoice identity and descriptors
-- cancellation and refund policy
-- customer support for the purchased service
-- disputes and chargebacks under the selected charge model
-
-Lets Haggle must make those responsibilities explicit during Connect onboarding
-and in the customer review. Refunds and cancellations remain in the merchant's
-Stripe and order systems. They do not rewrite the Lets Haggle agreement or create
-new Session payment state.
-
-## Important failure cases
-
-| Failure                                         | Behavior                                                                                                          |
-| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| Product or Price archived before agreement      | Stop new counters using it and ask owner to repair the offer                                                      |
-| Product archived after agreement                | Attempt only if current Stripe validation permits it; otherwise enter `checkout_attention` without changing terms |
-| Connected account disabled or disconnected      | Pause affected offers and Checkout, preserve audit record                                                         |
-| Stripe timeout after POST                       | Retry with the same idempotency key                                                                               |
-| Checkout creation validation error              | Record a safe error code, notify owner, expose no Stripe secret detail to customer                                |
-| Checkout expired                                | Regenerate only while the agreement itself remains valid                                                          |
-| Customer returns from Checkout                   | Keep the agreement in handed-off state; never infer payment from navigation                                       |
-| Merchant agreement credential is invalid        | Return no agreement data and record a safe authentication diagnostic                                              |
-| Credential belongs to another organisation      | Return the same not-found response used for an unknown agreement                                                  |
-| Stripe payer email differs from session contact | Keep the unverified contact address and Stripe billing identity as separate recorded facts                        |
-| Amount below currency minimum                   | Domain validation blocks it before agreement or Checkout                                                          |
-
-## Platform monetization
-
-Choose this before building payment requests:
-
-- SaaS subscription charged separately to merchants is simplest.
-- An application fee ties Lets Haggle revenue to successful transactions but adds
-  refund, tax, fee-disclosure, reporting, and Connect economics work.
-- Acting as merchant of record is a materially different business and is outside
-  this architecture.
-
-The recommended first release charges the owner a separate Lets Haggle
-subscription and does not take an application fee from negotiated transactions.
+- the Stripe App permissions allow account, Product, Price, and Checkout calls;
+- Nango forwards the form body and Stripe idempotency header unchanged;
+- one-time and monthly or yearly Checkout both open on the installed merchant
+  account;
+- repeating one queue job returns one logical Checkout Session;
+- success and cancel navigation do not create payment state in Lets Haggle.

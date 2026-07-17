@@ -3,9 +3,7 @@
   "name": "lets-haggle-workflows-worker-dev",
   "main": "build/worker/shim.mjs",
   "compatibility_date": "2026-06-05",
-  "compatibility_flags": [
-    "nodejs_compat"
-  ],
+  "compatibility_flags": ["nodejs_compat"],
   "build": {
     "command": "cargo install -q worker-build --version '=0.8.4' && worker-build --release",
     "cwd": "../workflows",
@@ -20,7 +18,7 @@
       "CLERK_SECRET_KEY",
       "CLOUDFLARE_EMAIL_API_TOKEN",
       "HAGGLE_CONTACT_ENCRYPTION_SECRET",
-      "STRIPE_SECRET_KEY"
+      "NANGO_SECRET_KEY",
     ],
   },
   "vars": {

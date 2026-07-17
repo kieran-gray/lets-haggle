@@ -2,6 +2,8 @@ import type {
   OfferCatalogItemSnapshot,
   OfferConfiguration,
   OfferItemPolicy,
+  StripeCatalogPrice,
+  StripeCatalogProduct,
 } from "@/lib/api";
 
 const defaultTheme = {
@@ -20,6 +22,7 @@ export function newItem(): {
   return {
     item: {
       item_id: id,
+      stripe_catalog_price_id: null,
       stripe_product_id: null,
       stripe_price_id: null,
       name: "",
@@ -54,6 +57,7 @@ export function newOfferConfiguration(
     billing_interval: "month",
     checkout: {
       mode: "stripe_hosted",
+      stripe_connection_id: null,
       stripe_connected_account_id: null,
       success_url: null,
       cancel_url: null,
@@ -65,6 +69,87 @@ export function newOfferConfiguration(
     terms_url: "",
     response_expectation_hours: 24,
     theme: defaultTheme,
+  };
+}
+
+export function isEligibleStripePrice(price: StripeCatalogPrice): boolean {
+  if (!price.active || price.unit_amount === null || price.unit_amount <= 0) {
+    return false;
+  }
+  if (price.price_type === "one_time") return true;
+  return (
+    price.recurring_interval_count === 1 &&
+    (price.recurring_interval === "month" ||
+      price.recurring_interval === "year")
+  );
+}
+
+export function configurationWithStripePrice(
+  configuration: OfferConfiguration,
+  index: number,
+  product: StripeCatalogProduct,
+  price: StripeCatalogPrice,
+  stripeConnectionId: string,
+  deriveOfferDetails: boolean,
+): OfferConfiguration {
+  const item = configuration.catalog_snapshot[index];
+  if (
+    !item ||
+    !product.active ||
+    price.unit_amount === null ||
+    !isEligibleStripePrice(price)
+  ) {
+    return configuration;
+  }
+
+  const amount = price.unit_amount;
+  const catalogSnapshot = [...configuration.catalog_snapshot];
+  catalogSnapshot[index] = {
+    ...item,
+    stripe_catalog_price_id: price.catalog_price_id,
+    stripe_product_id: null,
+    stripe_price_id: null,
+    name: product.name.slice(0, 160),
+    description: product.description,
+    unit_amount: amount,
+  };
+  const policy = configuration.policy.map((candidate) =>
+    candidate.item_id === item.item_id
+      ? {
+          ...candidate,
+          customer_can_suggest_unit_amount: false,
+          minimum_unit_amount: amount,
+          maximum_unit_amount: amount,
+        }
+      : candidate,
+  );
+  const billingDetails =
+    price.price_type === "one_time"
+      ? ({
+          billing_mode: "one_time",
+          billing_interval: null,
+        } as const)
+      : ({
+          billing_mode: "subscription",
+          billing_interval: price.recurring_interval as "month" | "year",
+        } as const);
+
+  return {
+    ...configuration,
+    ...(deriveOfferDetails
+      ? {
+          name: configuration.name.trim() || product.name.trim().slice(0, 120),
+          currency: price.currency.toLowerCase(),
+          ...billingDetails,
+        }
+      : {}),
+    checkout: {
+      ...configuration.checkout,
+      mode: "stripe_hosted",
+      stripe_connection_id: stripeConnectionId,
+    },
+    catalog_snapshot: catalogSnapshot,
+    policy,
   };
 }
 
@@ -83,8 +168,6 @@ export function normalizedConfiguration(
     terms_url: configuration.terms_url.trim(),
     checkout: {
       ...configuration.checkout,
-      stripe_connected_account_id:
-        configuration.checkout.stripe_connected_account_id?.trim() || null,
       success_url: configuration.checkout.success_url?.trim() || null,
       cancel_url: configuration.checkout.cancel_url?.trim() || null,
     },
@@ -92,8 +175,6 @@ export function normalizedConfiguration(
       ...item,
       name: item.name.trim(),
       description: item.description?.trim() || null,
-      stripe_product_id: item.stripe_product_id?.trim() || null,
-      stripe_price_id: item.stripe_price_id?.trim() || null,
     })),
   };
 }
@@ -149,20 +230,18 @@ export function activationBlockers(
   )
     blockers.push("Use exact HTTPS origins without paths");
   if (configuration.checkout.mode === "stripe_hosted") {
-    if (
-      !configuration.checkout.stripe_connected_account_id?.startsWith("acct_")
-    )
-      blockers.push("Add the connected Stripe account ID");
+    if (!configuration.checkout.stripe_connection_id)
+      blockers.push("Reconnect Stripe in Settings");
     if (!configuration.checkout.success_url?.startsWith("https://"))
       blockers.push("Add an HTTPS Checkout success URL");
     if (!configuration.checkout.cancel_url?.startsWith("https://"))
       blockers.push("Add an HTTPS Checkout cancel URL");
     if (
       configuration.catalog_snapshot.some(
-        (item) => !item.stripe_product_id?.startsWith("prod_"),
+        (item) => !item.stripe_catalog_price_id,
       )
     )
-      blockers.push("Add a connected Stripe Product ID to every item");
+      blockers.push("Select a Stripe Product and Price for every item");
     if (configuration.catalog_snapshot.some((item) => item.unit_amount <= 0))
       blockers.push("Use a positive amount for every Checkout item");
   }

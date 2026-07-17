@@ -3,6 +3,7 @@ import type { ActiveOrg } from "@/lib/api";
 import {
   haggleSpecs,
   offerSpecs,
+  stripeConnectionSpecs,
   type QuerySpec,
 } from "@/lib/api/descriptors";
 import { runSpecClient } from "@/lib/api/client";
@@ -46,6 +47,12 @@ export const offerQueries = {
       org.id,
       offerSpecs.detail(offerId),
     ),
+  workbench: (org: ActiveOrg, offerId?: string) =>
+    specQuery(
+      queryKeys.offers.workbench(org.id, offerId),
+      org.id,
+      offerSpecs.workbench(offerId),
+    ),
 };
 
 export const haggleQueries = {
@@ -56,5 +63,14 @@ export const haggleQueries = {
       queryKeys.haggles.detail(org.id, sessionId),
       org.id,
       haggleSpecs.detail(sessionId),
+    ),
+};
+
+export const stripeConnectionQueries = {
+  list: (org: ActiveOrg) =>
+    specQuery(
+      queryKeys.stripeConnections.list(org.id),
+      org.id,
+      stripeConnectionSpecs.list(),
     ),
 };

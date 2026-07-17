@@ -83,13 +83,13 @@ The implementation keeps the SearchCrucible two-command boundary:
 One Organisation DO contains several independent aggregates. Co-location is a
 transaction and serialization choice, not an aggregate merge.
 
-| Aggregate          | ID                                                                | Responsibility                                                                          |
-| ------------------ | ----------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| `Organisation`     | Clerk organization ID                                             | Creator access, account status, verified owner notification destination                 |
-| `StripeConnection` | UUIDv5 of organization ID under a Stripe-connection namespace     | Connected account reference, mode, capabilities, requirements, deauthorization          |
-| `StripeCatalog`    | UUIDv5 of organization ID under a catalog namespace               | Bounded synchronized Product and Price snapshots plus sync lifecycle                    |
-| `Offer`            | UUIDv5 of the complete public `offer_id` under an Offer namespace | Draft configuration, items, policy, allowed origins, terms, active lifecycle            |
-| `SessionRequest`   | UUIDv5 of `session_id` under a Session-request namespace          | Strong authorization snapshot, initialization status, and monotonic owner-inbox summary |
+| Aggregate          | ID                                                                     | Responsibility                                                                          |
+| ------------------ | ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `Organisation`     | Clerk organization ID                                                  | Creator access, account status, verified owner notification destination                 |
+| `StripeConnection` | UUIDv5 of organization ID and environment under a connection namespace | Nango authorization lifecycle and verified merchant Stripe account binding              |
+| `StripeCatalog`    | UUIDv5 of organization ID under a catalog namespace                    | Bounded synchronized Product and Price snapshots plus sync lifecycle                    |
+| `Offer`            | UUIDv5 of the complete public `offer_id` under an Offer namespace      | Draft configuration, items, policy, allowed origins, terms, active lifecycle            |
+| `SessionRequest`   | UUIDv5 of `session_id` under a Session-request namespace               | Strong authorization snapshot, initialization status, and monotonic owner-inbox summary |
 
 The `SessionRequest` aggregate is deliberately separate from `Offer` while living
 in the same DO. Its processor loads the authoritative Offer and other required
@@ -101,28 +101,25 @@ long-lived Offer stream.
 
 Each Session DO contains one `HaggleSession` aggregate addressed by the random
 public `session_id`. It owns the unverified customer contact address, resume
-credentials, ordered proposal versions, turns, agreement, Checkout, payment,
-fulfillment status, expiry, and participant token versions.
+credentials, ordered proposal versions, turns, agreement, Checkout handoff,
+expiry, and participant token versions.
 
 The Session DO is the only authority for negotiation. The Organisation owner inbox
 is an asynchronous summary projection and cannot accept, counter, close, or create
 Checkout.
 
-### Stripe route registry
+### Nango authorization and catalog boundary
 
-Stripe Connect webhooks for Product, Price, and Account objects contain a connected
-account ID but not a Lets Haggle `offer_id`. A future integration registry can use
-a narrow plain-SQL Durable Object mapping:
+Lets Haggle uses a Stripe App installed into the merchant's existing account
+through Nango OAuth. The signed Nango authorization lifecycle callback is the only
+external webhook consumed by the control plane. It resolves the connection from
+server-authored tags, verifies the current merchant Stripe account through the
+Nango proxy, and activates the matching `StripeConnection` aggregate.
 
-```text
-stripe_connected_account_id -> clerk_organization_id
-```
-
-This is an integration router, not offer state and not a source of commercial
-truth. `StripeOnboardingPrepared` produces a `RegisterStripeAccountRoute` effect. A
-missing route makes the webhook retryable. Checkout and payment objects also carry
-`session_id` and `agreement_version` metadata, so those events route directly to a
-Session DO and are still checked against its stored connected account.
+Product and Price changes are not driven by webhooks. Initial authorization and
+an explicit owner refresh request schedule a bounded catalog synchronization.
+Merchants keep their own payment webhooks and remain responsible for payment,
+fulfilment, refunds, disputes, and subscription state.
 
 ## Strong consistency and projection lag
 
@@ -147,39 +144,39 @@ that KV publication could not provide.
 
 The following table is the implementation checklist. Detailed flows follow it.
 
-| Required action                                              | Deciding aggregate                  | Command                                                                    | Event or events                                                | External effect                                                           |
-| ------------------------------------------------------------ | ----------------------------------- | -------------------------------------------------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| Register owner account                                       | `Organisation`                      | `RegisterOrganisation`                                                     | `OrganisationRegistered`                                       | None                                                                      |
-| Change owner notification preference                         | `Organisation`                      | `UpdateNotificationPreferences`                                            | `NotificationPreferencesUpdated`                               | None for a Clerk-verified destination                                     |
-| Begin Stripe connection                                      | `StripeConnection`                  | `RequestStripeOnboarding`                                                  | `StripeOnboardingRequested`                                    | `PrepareStripeOnboarding`                                                 |
-| Record prepared Stripe onboarding                            | `StripeConnection`                  | `RecordStripeOnboardingPrepared`                                           | `StripeOnboardingPrepared`                                     | `RegisterStripeAccountRoute`                                              |
-| Record Stripe account webhook                                | `StripeConnection`                  | `RecordStripeAccountStatus`                                                | `StripeAccountStatusChanged` or `StripeConnectionDeauthorized` | Optionally `RequestStripeCatalogSync` as an internal command effect       |
-| Synchronize Stripe catalog                                   | `StripeCatalog`                     | `RequestStripeCatalogSync`                                                 | `StripeCatalogSyncRequested`                                   | `SynchronizeStripeCatalog`                                                |
-| Record synchronized catalog                                  | `StripeCatalog`                     | `RecordStripeCatalogSyncCompleted`                                         | `StripeCatalogSynchronized`                                    | None                                                                      |
-| Mark catalog integration attention                           | `StripeCatalog`                     | `RecordStripeCatalogSyncAttention`                                         | `StripeCatalogSyncAttentionRequired`                           | None                                                                      |
-| Create offer                                                 | `Offer`                             | `CreateOffer`                                                              | `OfferCreated`                                                 | None                                                                      |
-| Edit products, prices, policy, terms, appearance, or origins | `Offer`                             | `UpdateOfferConfiguration`                                                 | `OfferConfigurationUpdated`                                    | None                                                                      |
-| Activate or resume offer                                     | `Offer`                             | `ActivateOffer`                                                            | `OfferActivated`                                               | None                                                                      |
-| Pause offer                                                  | `Offer`                             | `PauseOffer`                                                               | `OfferPaused`                                                  | None                                                                      |
-| Retire offer                                                 | `Offer`                             | `RetireOffer`                                                              | `OfferRetired`                                                 | None                                                                      |
-| Read public config and issue origin grant                    | None                                | Query plus gateway signing                                                 | None                                                           | None                                                                      |
-| Submit email and Turnstile proof                             | `SessionRequest` in Organisation DO | `RequestHaggleSession`                                                     | `HaggleSessionRequested`                                       | `InitializeHaggleSession`                                                 |
-| Initialize active Session DO                                 | `HaggleSession`                     | `InitializeHaggleSession`                                                  | `HaggleSessionInitialized`                                     | Customer resume email, owner notification, and Organisation confirmation  |
-| Confirm Session DO initialization                            | `SessionRequest`                    | `ConfirmHaggleSessionInitialized`                                          | `HaggleSessionInitializationConfirmed`                         | None                                                                      |
-| Record notification outcome                                  | `HaggleSession`                     | `RecordNotificationDeliveryAccepted` or `RecordNotificationDeliveryFailed` | `NotificationDeliveryAccepted` or `NotificationDeliveryFailed` | None                                                                      |
-| Send another customer resume link                            | `HaggleSession`                     | `RequestCustomerResumeLink`                                                | `CustomerResumeLinkRequested`                                  | `SendCustomerSessionResume`                                               |
-| Resume from customer email link                              | `HaggleSession`                     | `ResumeCustomerSession`                                                    | `CustomerSessionResumed`                                       | None                                                                      |
-| Join or reconnect                                            | None                                | Authenticated query or WebSocket upgrade                                   | None                                                           | None                                                                      |
-| Counteroffer                                                 | `HaggleSession`                     | `MakeCounterProposal`                                                      | `CounterProposalMade`                                          | Recipient notification and owner-inbox summary                            |
-| Accept current proposal                                      | `HaggleSession`                     | `AcceptProposal`                                                           | `ProposalAccepted`, `AgreementReached`, `CheckoutRequested`    | Checkout job, agreement notification, and owner-inbox summary             |
-| Decline                                                      | `HaggleSession`                     | `DeclineHaggleSession`                                                     | `HaggleSessionDeclined`                                        | Recipient notification and owner-inbox summary                            |
-| Owner closes session                                         | `HaggleSession`                     | `CloseHaggleSession`                                                       | `HaggleSessionClosed`                                          | Recipient notification, optional Checkout expiry, and owner-inbox summary |
-| Session deadline passes                                      | `HaggleSession`                     | `ExpireHaggleSession`                                                      | `HaggleSessionExpired`                                         | Optional notification, Checkout expiry, and owner-inbox summary           |
-| Record Checkout creation                                     | `HaggleSession`                     | `RecordCheckoutPrepared`                                                   | `CheckoutPrepared`                                             | Customer notification and owner-inbox summary                             |
-| Record Checkout integration problem                          | `HaggleSession`                     | `RecordCheckoutAttention`                                                  | `CheckoutAttentionRequired`                                    | Owner notification and owner-inbox summary                                |
-| Regenerate expired Checkout                                  | `HaggleSession`                     | `RequestCheckoutRegeneration`                                              | `CheckoutRegenerationRequested`, `CheckoutRequested`           | Checkout job                                                              |
-| Retrieve accepted agreement                                  | None                                | Authenticated query                                                        | None                                                           | None                                                                      |
-| Mirror session state into owner inbox                        | `SessionRequest`                    | `RecordHaggleSessionSummary`                                               | `HaggleSessionSummaryRecorded`                                 | None                                                                      |
+| Required action                                              | Deciding aggregate                  | Command                                                                    | Event or events                                                | External effect                                                          |
+| ------------------------------------------------------------ | ----------------------------------- | -------------------------------------------------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| Register owner account                                       | `Organisation`                      | `RegisterOrganisation`                                                     | `OrganisationRegistered`                                       | None                                                                     |
+| Change owner notification preference                         | `Organisation`                      | `UpdateNotificationPreferences`                                            | `NotificationPreferencesUpdated`                               | None for a Clerk-verified destination                                    |
+| Begin Stripe App authorization                               | `StripeConnection`                  | `InitiateStripeConnection`                                                 | `StripeConnectionInitiated`                                    | Authenticated route creates a Nango Connect session                      |
+| Record signed Nango authorization result                     | `StripeConnection`                  | `ActivateStripeConnection` or `FailStripeConnection`                       | `StripeConnectionActivated` or `StripeConnectionAuthFailed`    | Successful first activation requests an initial catalog synchronization  |
+| Disconnect Stripe App                                        | `StripeConnection`                  | `DisconnectStripeConnection`                                               | `StripeConnectionDisconnected`                                 | None                                                                     |
+| Synchronize Stripe catalog                                   | `StripeCatalog`                     | `RequestStripeCatalogSync`                                                 | `StripeCatalogSyncRequested`                                   | `SynchronizeStripeCatalog`                                               |
+| Record synchronized catalog                                  | `StripeCatalog`                     | `RecordStripeCatalogSyncSucceeded`                                         | `StripeCatalogSyncSucceeded`                                   | None                                                                     |
+| Mark catalog integration attention                           | `StripeCatalog`                     | `RecordStripeCatalogSyncFailed`                                            | `StripeCatalogSyncFailed`                                      | None                                                                     |
+| Create offer                                                 | `Offer`                             | `CreateOffer`                                                              | `OfferCreated`                                                 | None                                                                     |
+| Edit products, prices, policy, terms, appearance, or origins | `Offer`                             | `UpdateOfferConfiguration`                                                 | `OfferConfigurationUpdated`                                    | None                                                                     |
+| Activate or resume offer                                     | `Offer`                             | `ActivateOffer`                                                            | `OfferActivated`                                               | None                                                                     |
+| Pause offer                                                  | `Offer`                             | `PauseOffer`                                                               | `OfferPaused`                                                  | None                                                                     |
+| Retire offer                                                 | `Offer`                             | `RetireOffer`                                                              | `OfferRetired`                                                 | None                                                                     |
+| Read public config and issue origin grant                    | None                                | Query plus gateway signing                                                 | None                                                           | None                                                                     |
+| Submit email and Turnstile proof                             | `SessionRequest` in Organisation DO | `RequestHaggleSession`                                                     | `HaggleSessionRequested`                                       | `InitializeHaggleSession`                                                |
+| Initialize active Session DO                                 | `HaggleSession`                     | `InitializeHaggleSession`                                                  | `HaggleSessionInitialized`                                     | Customer resume email, owner notification, and Organisation confirmation |
+| Confirm Session DO initialization                            | `SessionRequest`                    | `ConfirmHaggleSessionInitialized`                                          | `HaggleSessionInitializationConfirmed`                         | None                                                                     |
+| Record notification outcome                                  | `HaggleSession`                     | `RecordNotificationDeliveryAccepted` or `RecordNotificationDeliveryFailed` | `NotificationDeliveryAccepted` or `NotificationDeliveryFailed` | None                                                                     |
+| Send another customer resume link                            | `HaggleSession`                     | `RequestCustomerResumeLink`                                                | `CustomerResumeLinkRequested`                                  | `SendCustomerSessionResume`                                              |
+| Resume from customer email link                              | `HaggleSession`                     | `ResumeCustomerSession`                                                    | `CustomerSessionResumed`                                       | None                                                                     |
+| Join or reconnect                                            | None                                | Authenticated query or WebSocket upgrade                                   | None                                                           | None                                                                     |
+| Counteroffer                                                 | `HaggleSession`                     | `MakeCounterProposal`                                                      | `CounterProposalMade`                                          | Recipient notification and owner-inbox summary                           |
+| Accept current proposal                                      | `HaggleSession`                     | `AcceptProposal`                                                           | `ProposalAccepted`, `AgreementReached`, `CheckoutRequested`    | Checkout job, agreement notification, and owner-inbox summary            |
+| Decline                                                      | `HaggleSession`                     | `DeclineHaggleSession`                                                     | `HaggleSessionDeclined`                                        | Recipient notification and owner-inbox summary                           |
+| Owner closes session                                         | `HaggleSession`                     | `CloseHaggleSession`                                                       | `HaggleSessionClosed`                                          | Recipient notification and owner-inbox summary                           |
+| Session deadline passes                                      | `HaggleSession`                     | `ExpireHaggleSession`                                                      | `HaggleSessionExpired`                                         | Optional notification and owner-inbox summary                            |
+| Record Checkout creation                                     | `HaggleSession`                     | `RecordCheckoutPrepared`                                                   | `CheckoutPrepared`                                             | Customer notification and owner-inbox summary                            |
+| Record Checkout integration problem                          | `HaggleSession`                     | `RecordCheckoutAttention`                                                  | `CheckoutAttentionRequired`                                    | Owner notification and owner-inbox summary                               |
+| Regenerate expired Checkout                                  | `HaggleSession`                     | `RequestCheckoutRegeneration`                                              | `CheckoutRegenerationRequested`, `CheckoutRequested`           | Checkout job                                                             |
+| Retrieve accepted agreement                                  | None                                | Authenticated query                                                        | None                                                           | None                                                                     |
+| Mirror session state into owner inbox                        | `SessionRequest`                    | `RecordHaggleSessionSummary`                                               | `HaggleSessionSummaryRecorded`                                 | None                                                                     |
 
 ## Account and Stripe actions
 
@@ -215,98 +212,85 @@ added later, requesting and proving that destination becomes its own
 command-event-effect sequence. A raw unverified address must never become an owner
 notification target.
 
-### 3. Begin Stripe onboarding
+### 3. Authorize the Stripe App
 
 ```mermaid
 sequenceDiagram
     actor O as Owner
     participant W as Dashboard Worker
     participant Org as Organisation DO
-    participant Q as Commerce queue
-    participant WF as Workflows Worker
-    participant ST as Stripe Connect
-    participant RR as Stripe route registry
+    participant N as Nango
+    participant ST as Merchant Stripe account
 
     O->>W: Connect Stripe
-    W->>Org: RequestStripeOnboarding
-    Org->>Org: StripeOnboardingRequested
-    Org->>Q: PrepareStripeOnboarding effect
-    Q->>WF: StripeOnboardingJob
-    WF->>ST: Idempotently create or reuse account and Account Link
-    WF->>Org: RecordStripeOnboardingPrepared
-    Org->>Org: StripeOnboardingPrepared
-    Org->>RR: RegisterStripeAccountRoute effect
-    Org-->>W: Realtime onboarding-ready snapshot
-    O->>W: Open onboarding
-    W->>W: Decrypt short-lived Account Link and redirect
+    W->>Org: InitiateStripeConnection
+    Org->>Org: StripeConnectionInitiated
+    W->>N: Create tagged Connect session
+    W-->>O: Short-lived Nango token
+    O->>N: Install and authorize Stripe App
+    N->>W: Signed auth lifecycle callback
+    W->>N: Proxy account verification
+    N->>ST: GET account
+    W->>Org: ActivateStripeConnection
+    Org->>Org: StripeConnectionActivated
+    Org-->>O: Realtime active connection snapshot
 ```
 
-The Account Link is stored only as ciphertext with an expiry. Plaintext never
-appears in an event, read model, log, or browser query payload. The authenticated
-dashboard route decrypts and redirects. Repeating the same onboarding attempt uses
-the same internal and Stripe idempotency keys. An expired link requires a new
-`RequestStripeOnboarding` command.
+The browser receives only the short-lived Nango Connect session token. Nango
+credentials and connection IDs never enter owner query models. The callback
+signature, environment, aggregate ID, server-authored tags, and verified Stripe
+account must all agree before activation. A browser success callback is navigation
+only and cannot activate the connection.
 
-The Connect return URL is not proof that the account is ready. Only a verified
-Stripe account webhook can update capabilities.
+### 4. Record authorization failure or disconnection
 
-### 4. Record Stripe connection status
-
-The webhook ingress verifies the signature over the raw body, includes the Stripe
-event ID, resolves `event.account` through the route registry, and sends:
+Nango authorization failures are mapped to a small safe error code and recorded
+through the trusted callback path:
 
 ```text
-RecordStripeAccountStatus
-  -> StripeAccountStatusChanged
+FailStripeConnection
+  -> StripeConnectionAuthFailed
   -> stripe-connection projector
   -> dashboard snapshot
 ```
 
-When charges become available, the event can route an internal command effect:
-
-```text
-StripeAccountStatusChanged
-  -> RequestStripeCatalogSync effect with effect type COMMAND
-  -> StripeCatalogSyncRequested
-  -> follow-up alarm
-```
-
-The effect executor invokes the local catalog command processor directly. It must
-not make an HTTP request back into the same Organisation DO.
-
-Deauthorization emits `StripeConnectionDeauthorized`. Offer configuration remains
-auditable, but `ActivateOffer` and `RequestHaggleSession` reject while the connected
-account is not chargeable. Existing sessions remain readable and enter owner
-attention before any new Checkout is prepared.
+An authenticated owner can issue `DisconnectStripeConnection`, which emits
+`StripeConnectionDisconnected`. Offer snapshots remain auditable, but new
+Stripe-hosted Offer activation and Checkout creation reject unless the referenced
+connection is active and still resolves to the frozen verified account. Existing
+sessions remain readable.
 
 ### 5. Synchronize the Stripe catalog
 
 ```mermaid
 sequenceDiagram
-    actor O as Owner or verified webhook
+    actor O as Owner or initial authorization
     participant Org as Organisation DO
     participant Q as Commerce queue
     participant WF as Workflows Worker
+    participant N as Nango
     participant ST as Connected Stripe account
 
     O->>Org: RequestStripeCatalogSync
     Org->>Org: StripeCatalogSyncRequested
     Org->>Q: SynchronizeStripeCatalog effect
     Q->>WF: CatalogSyncJob
-    WF->>ST: List bounded active Products and Prices
-    WF->>Org: RecordStripeCatalogSyncCompleted
-    Org->>Org: StripeCatalogSynchronized
+    WF->>N: Proxy bounded Product and Price list requests
+    N->>ST: Stripe API requests
+    WF->>Org: RecordStripeCatalogSyncSucceeded
+    Org->>Org: StripeCatalogSyncSucceeded
     Org-->>O: Projected catalog snapshot
 ```
 
-The completion command contains a bounded, normalized snapshot, not arbitrary
-Stripe JSON. A terminal integration response produces
-`RecordStripeCatalogSyncAttention`; a transient response retries the queue message.
-The consumer never sends another queue message itself.
+The completion command contains a bounded, normalized snapshot with
+connection-scoped internal Product and Price IDs, not arbitrary Stripe JSON. A
+terminal integration response produces `RecordStripeCatalogSyncFailed`; a
+transient response retries the queue message. The consumer never sends another
+queue message itself.
 
-Product and Price webhooks send `MarkStripeCatalogDirty`. The resulting
-`StripeCatalogMarkedDirty` event schedules the same synchronization effect. Offer
-and live-session snapshots are never silently rewritten by a catalog refresh.
+No Product or Price webhooks are consumed. The owner can explicitly request
+another synchronization, duplicate in-flight requests coalesce, and Offer or live
+Session snapshots are never silently rewritten by a refresh.
 
 ## Offer actions
 
@@ -342,10 +326,12 @@ UpdateOfferConfiguration
   -> exact owner query snapshots plus public-offer stale or snapshot message
 ```
 
-The configuration contains selected catalog snapshots, baseline basket,
-negotiation policy, allowed origins, terms version, theme, response expectation,
-currency, and billing cadence. Integer minor units are the only stored monetary
-representation.
+The browser submits internal connection and catalog Price IDs. The command
+processor resolves them against the current connection-scoped catalog and writes
+server-owned Product, Price, account, description, and amount snapshots into the
+configuration alongside the baseline basket, negotiation policy, allowed origins,
+terms version, theme, response expectation, currency, and billing cadence. Integer
+minor units are the only stored monetary representation.
 
 A complete replacement avoids partially saved product, price, and origin changes.
 The domain validates required items, dependencies, price bounds, currency,
@@ -362,10 +348,11 @@ ActivateOffer
   -> offer projectors and realtime snapshots
 ```
 
-Activation requires creator access, at least one exact HTTPS origin, a chargeable
-connected account in the same mode, a compatible catalog snapshot, a valid
-baseline, and complete customer-visible terms. The application layer resolves the
-other local aggregate states; the Offer domain owns the activation decision.
+Activation requires creator access, at least one exact HTTPS origin, an active
+Stripe App connection in the same environment, a compatible catalog snapshot, a
+valid baseline, and complete customer-visible terms. The application layer
+resolves the other local aggregate states; the Offer domain owns the activation
+decision.
 
 ```text
 PauseOffer  -> OfferPaused  -> projectors -> no effect
@@ -414,7 +401,7 @@ sequenceDiagram
     G->>T: Verify token, action, hostname, and freshness
     T-->>G: Resolved success
     G->>Org: RequestHaggleSession ApiCommand over trusted binding
-    Org->>Org: Load Organisation, Offer, StripeConnection, and StripeCatalog aggregates
+    Org->>Org: Load Organisation and resolved Offer aggregates
     Org->>Org: HaggleSessionRequested on SessionRequest aggregate
     Org-->>G: session_id
     G-->>C: session_id and scoped customer token
@@ -427,15 +414,13 @@ The command processor:
 1. verifies the signed bootstrap grant and its nonce
 2. parses the organization route from `offer_id`
 3. derives the Offer aggregate ID and loads it from the event stream
-4. loads the creator-access, Stripe-connection, and catalog aggregates in the same
-   Organisation DO
-5. checks active state, exact origin, config version, payment readiness, catalog
-   compatibility, rate-limit decision, and request idempotency
-6. derives `session_id` deterministically from the authenticated random grant nonce,
+4. checks active state, exact origin, config version, the Offer's already-resolved
+   payment snapshot, rate-limit decision, and request idempotency
+5. derives `session_id` deterministically from the authenticated random grant nonce,
    offer, and environment, then derives the customer participant ID and mints the
    token version, resume-link deadline, and SessionRequest aggregate ID before
    building the domain command
-7. encrypts the customer-supplied contact address and one-time resume secret, and
+6. encrypts the customer-supplied contact address and one-time resume secret, and
    computes separate keyed HMACs for abuse controls and later token comparison
 
 `HaggleSessionRequested` contains everything the initialization effect needs:
@@ -636,9 +621,8 @@ ExpireHaggleSession  -> HaggleSessionExpired
 ```
 
 Each event projects the terminal state, publishes realtime snapshots, queues at
-most one appropriate recipient notification, and synchronizes the owner inbox. If
-a Checkout Session exists, the event also produces `ExpireStripeCheckout`; its
-workflow reports the resolved result with a command.
+most one appropriate recipient notification, and synchronizes the owner inbox.
+Lets Haggle does not manage the merchant's Checkout Session after handoff.
 
 `ExpireHaggleSession` is issued by the Session DO's scheduler at the start of its
 alarm, following the copied reaper pattern. Stored absolute deadlines are the
@@ -656,25 +640,31 @@ sequenceDiagram
     participant S as Session DO
     participant Q as Commerce queue
     participant WF as Workflows Worker
+    participant Org as Organisation DO
+    participant N as Nango
     participant ST as Connected Stripe account
 
     S->>Q: PrepareStripeCheckout effect
     Q->>WF: CheckoutJob with frozen agreement
-    WF->>ST: Create Checkout Session using Stripe-Account and idempotency key
+    WF->>Org: Resolve current internal Stripe connection
+    Org-->>WF: Active Nango binding for frozen account
+    WF->>N: Proxy Checkout creation with idempotency key
+    N->>ST: Create Checkout Session
     WF->>S: RecordCheckoutPrepared
     S->>S: CheckoutPrepared
     S-->>S: Project and publish checkout-ready snapshot
 ```
 
-The Stripe idempotency key is derived from environment, connected account,
+The Stripe idempotency key is frozen in the effect from the connected account,
 `session_id`, agreement version, and checkout attempt. The Workflows Worker builds
 Stripe form fields only from the effect payload. It never accepts browser amounts
 or rereads a mutable Offer.
 
-Before creation it checks that the account, currency, billing cadence, Product
-references, and quote deadline still permit Checkout. It does not renegotiate or
-silently change an agreement. A terminal integration problem sends
-`RecordCheckoutAttention`; a transient failure retries the queue message.
+Before creation it checks that the internal connection is active and still maps to
+the frozen verified account, then validates the currency, billing cadence, Product
+references, and quote deadline. It does not renegotiate or silently change an
+agreement. A terminal integration problem sends `RecordCheckoutAttention`; a
+transient failure retries the queue message.
 
 ```text
 RecordCheckoutPrepared
@@ -726,17 +716,15 @@ callback never changes Session state to paid.
 
 ### Organisation DO events
 
-| Event                                              | Effect                       | Effect destination                    |
-| -------------------------------------------------- | ---------------------------- | ------------------------------------- |
-| `StripeOnboardingRequested`                        | `PrepareStripeOnboarding`    | Commerce queue                        |
-| `StripeOnboardingPrepared`                         | `RegisterStripeAccountRoute` | Stripe route registry DO              |
-| `StripeAccountStatusChanged` when first chargeable | `RequestStripeCatalogSync`   | Local StripeCatalog command processor |
-| `StripeCatalogSyncRequested`                       | `SynchronizeStripeCatalog`   | Commerce queue                        |
-| `StripeCatalogMarkedDirty`                         | `SynchronizeStripeCatalog`   | Commerce queue                        |
-| `HaggleSessionRequested`                           | `InitializeHaggleSession`    | Session DO internal command           |
+| Event                        | Effect                     | Effect destination          |
+| ---------------------------- | -------------------------- | --------------------------- |
+| `StripeCatalogSyncRequested` | `SynchronizeStripeCatalog` | Commerce queue              |
+| `HaggleSessionRequested`     | `InitializeHaggleSession`  | Session DO internal command |
 
 Offer lifecycle events deliberately have no effects. They project state and alter
-the result of later strong decisions.
+the result of later strong decisions. Stripe connection activation is handled by
+the signed ingress, which requests the initial catalog synchronization as a
+separate command rather than hiding it in a projector.
 
 ### Session DO events
 
@@ -750,8 +738,8 @@ the result of later strong decisions.
 | `CheckoutPrepared`            | Customer Checkout-ready notification, owner-inbox summary                                   |
 | `CheckoutAttentionRequired`   | Owner attention notification, owner-inbox summary                                           |
 | `HaggleSessionDeclined`       | Recipient notification, owner-inbox summary                                                 |
-| `HaggleSessionClosed`         | Recipient notification, owner-inbox summary, optional Stripe Checkout expiry                |
-| `HaggleSessionExpired`        | Optional recipient notification, owner-inbox summary, optional Stripe Checkout expiry       |
+| `HaggleSessionClosed`         | Recipient notification, owner-inbox summary                                                 |
+| `HaggleSessionExpired`        | Optional recipient notification, owner-inbox summary                                        |
 
 Every notification effect includes its own encrypted destination, template ID,
 safe template fields, channel, and stable message ID. Every Checkout effect includes
@@ -762,11 +750,9 @@ summary. None depends on a read model that the same alarm just changed.
 
 | Job               | Retryable outcome                            | Terminal outcome command           | Success command                      |
 | ----------------- | -------------------------------------------- | ---------------------------------- | ------------------------------------ |
-| Stripe onboarding | Queue retry with same Stripe idempotency key | `RecordStripeOnboardingAttention`  | `RecordStripeOnboardingPrepared`     |
-| Catalog sync      | Queue retry                                  | `RecordStripeCatalogSyncAttention` | `RecordStripeCatalogSyncCompleted`   |
+| Catalog sync      | Queue retry                                  | `RecordStripeCatalogSyncFailed`    | `RecordStripeCatalogSyncSucceeded`   |
 | Notification send | Queue retry with same message ID             | `RecordNotificationDeliveryFailed` | `RecordNotificationDeliveryAccepted` |
 | Checkout creation | Queue retry with same Stripe idempotency key | `RecordCheckoutAttention`          | `RecordCheckoutPrepared`             |
-| Checkout expiry   | Queue retry                                  | `RecordCheckoutExpiryAttention`    | `RecordCheckoutExpired`              |
 
 A `5xx`, timeout, connection problem, or provider rate limit is retryable. A
 validated permanent configuration or contract problem is terminal and must become
@@ -802,21 +788,18 @@ or malformed queue messages are poison-safe terminal failures.
 
 ### Organisation DO read models
 
-- `NotificationSettingsView`
-- `StripeSetupView`
-- `StripeCatalogView`
-- `OfferLibraryView`
-- composite `OfferWorkbenchView` from Offer, StripeConnection, and StripeCatalog
-  events
-- authenticated `OfferInstallView`
-- `PublicOfferView` without hidden limits or origins
-- `OwnerInboxView` from SessionRequest events and summary callbacks
+- owner-safe Stripe connection list with catalog summaries
+- owner-safe Stripe catalog snapshots
+- Offer library
+- composite `OfferWorkbenchReadModel` from Offer, StripeConnection, and
+  StripeCatalog state
+- public Offer view without hidden limits or origins
+- owner Haggle inbox from SessionRequest events and summary callbacks
 
 ### Session DO read models
 
 - role-sanitized `OwnerHaggleView`
 - separately sanitized `CustomerHaggleView`
-- privileged `SessionDiagnosticsView`
 
 Each view is purpose-built for one island and may contain current proposal,
 immutable ledger, agreement, Checkout, and notification fields appropriate to its
@@ -873,9 +856,9 @@ attempted. A failed effect cannot erase the domain fact that requested it.
 
 - retryable and terminal provider responses are classified correctly
 - a successful external call followed by a failed DO callback is safe to retry
-- Stripe requests reuse the same idempotency key and connected account header
-- Connect lifecycle webhook signature, account route, and event deduplication all
-  fail closed
+- Nango-proxied Stripe requests reuse the same forwarded idempotency key
+- Nango lifecycle signature, connection tags, environment, and verified account
+  matching all fail closed
 - merchant agreement reads reject missing, wrong, and cross-organisation credentials
 - notification jobs reuse stable message IDs
 
@@ -907,8 +890,7 @@ attempted. A failed effect cannot erase the domain fact that requested it.
 4. Copy the Workspace DO into the narrow `HaggleSession` slice and delete unrelated
    aggregates only after initialization, projection, alarm, WebSocket, and effect
    tests pass.
-5. Add a narrow Stripe route registry only when Connect lifecycle webhooks are
-   implemented.
+5. Add the signed Nango authorization ingress and explicit catalog refresh path.
 6. Reduce the Workflows Worker to the jobs and result commands listed above.
 7. Connect the widget gateway only after direct command and process-manager tests
    prove the complete session-creation chain.

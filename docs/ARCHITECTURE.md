@@ -63,11 +63,11 @@ Offer DO.
 | `apps/cloud/web`             | Astro cloud dashboard      | Remove RAG pages, retain Clerk, islands, API facade, query cache, realtime, feedback, layout, and security headers             |
 | `apps/cloud/worker`          | Rust control plane         | Add offer aggregates to Organisation, replace workspace product state with a haggle-session slice, and retain the CQRS runtime |
 | `apps/cloud/widget`          | Ask widget Worker          | Retain loader, build, Turnstile, origin checks, tests, and theming; replace the answer panel with the centered haggle dialog   |
-| `apps/cloud/workflows`       | Queue consumers            | Reduce to customer resume email, owner notification, Stripe Checkout, catalog sync, and merchant webhook jobs                  |
+| `apps/cloud/workflows`       | Queue consumers            | Reduce to customer resume email, owner notification, Nango-proxied Stripe Checkout, and catalog synchronization                |
 | `services/auth-service`      | Clerk JWT verifier         | Reuse without changing its responsibility                                                                                      |
 | `packages/cloud-core`        | Wire contracts             | Replace RAG commands and queries with offer and session contracts after the copied baseline builds                             |
 | `packages/event-sourcing-rs` | wasm event-sourcing kernel | Reuse unchanged                                                                                                                |
-| `packages/workers-shared`    | Worker clients             | Retain auth, Durable Object, CORS, HTTP, and Stripe foundations; extend Stripe for Connect                                     |
+| `packages/workers-shared`    | Worker clients             | Retain auth, Durable Object, CORS, and HTTP foundations; add focused Nango and Stripe proxy clients                            |
 
 The root remains a hybrid Cargo and npm monorepo during the hackathon. The custom
 island system is retained because it is already integrated and tested.
@@ -88,13 +88,12 @@ flowchart TD
     API[Rust control-plane Worker]
     ORG[Organisation Durable Object<br/>accounts, offers, owner inbox]
     SESSION[HaggleSession Durable Object]
-    STRIPE_ROUTES[Stripe route registry Durable Object]
     Q{{Integration queues}}
     WF[Workflows Worker]
     AUTH[Clerk auth service]
-    STRIPE[Stripe Connect]
+    NANGO[Nango OAuth and proxy]
+    STRIPE[Merchant Stripe account]
     MAIL[Email provider]
-    MERCHANT[Merchant fulfillment webhook]
 
     C --> WIDGET
     WIDGET --> API
@@ -103,16 +102,15 @@ flowchart TD
     API --> AUTH
     API --> ORG
     API --> SESSION
-    API --> STRIPE_ROUTES
+    API --> NANGO
     API -->|WebSocket proxy| ORG
     API -->|WebSocket proxy| SESSION
     ORG --> Q
-    ORG --> STRIPE_ROUTES
     SESSION --> Q
     Q --> WF
     WF --> MAIL
-    WF --> STRIPE
-    WF --> MERCHANT
+    WF --> NANGO
+    NANGO --> STRIPE
     WF -->|idempotent system command| ORG
     WF -->|idempotent system command| SESSION
 ```
@@ -128,7 +126,7 @@ realtime, schema gate, and process manager.
 It owns:
 
 - Clerk organization identity and creator membership
-- Stripe connected account reference and connection status
+- Stripe App connection, verified merchant account reference, and authorization status
 - Stripe catalog aggregate and bounded synchronized snapshot
 - offer aggregates
 - session-request aggregates that authorize and initialize Session DOs
@@ -180,9 +178,9 @@ Those values are resolved at a Worker boundary and returned as commands.
 | Live negotiation                                        | Session DO SQLite                        | Authoritative and serialized          |
 | Notification and Stripe work                            | Queue plus process-manager effect ledger | At-least-once execution               |
 | Clerk identity                                          | Clerk                                    | Authentication authority              |
-| Payment and subscription status                         | Connected Stripe account                 | Payment authority                     |
+| Payment and subscription status                         | Merchant Stripe account                  | Payment authority                     |
 | Final commercial agreement                              | Session event stream plus terms hash     | Commercial audit record               |
-| Stripe connected-account routing                        | Stripe route registry DO                 | Strong integration routing            |
+| Stripe OAuth credentials                                | Nango                                    | Authorization authority               |
 
 There is no offer KV and no central D1 projection in the hackathon path. DO-local
 read models serve the dashboard and public configuration. Later cross-organisation
@@ -291,9 +289,10 @@ sequenceDiagram
 The origin grant is short lived and bound to offer version. If the owner changes
 or pauses the offer between dialog load and email submit, the strong
 `RequestHaggleSession` command rejects the stale grant. Its processor loads the
-authoritative Offer, Organisation, StripeConnection, and StripeCatalog aggregates
-inside one Organisation DO turn. The resulting `HaggleSessionRequested` event is
-the linearization point and contains the exact frozen snapshot.
+authoritative Offer aggregate inside one Organisation DO turn. Stripe selections
+were already resolved into that versioned Offer snapshot by its command processor.
+The resulting `HaggleSessionRequested` event is the linearization point and
+contains the exact frozen snapshot.
 
 The event belongs to a short-lived SessionRequest aggregate, not the Offer
 aggregate. Its process-manager effect initializes the Session DO with a stable
@@ -334,14 +333,17 @@ sequenceDiagram
     participant S as Session DO
     participant Q as Effect queue
     participant WF as Workflows Worker
-    participant ST as Connected Stripe account
+    participant N as Nango proxy
+    participant ST as Merchant Stripe account
 
     C->>A: Accept exact proposal version
     A->>S: AcceptProposal command
     S->>S: Commit ProposalAccepted, AgreementReached, and CheckoutRequested
     S->>Q: PrepareStripeCheckout effect
     Q->>WF: At-least-once delivery
-    WF->>ST: Create Checkout Session with idempotency key
+    WF->>S: Resolve current internal Stripe connection
+    WF->>N: Form-encoded Checkout with forwarded idempotency key
+    N->>ST: Create Checkout with merchant OAuth credential
     ST-->>WF: Checkout URL and session ID
     WF->>S: RecordCheckoutPrepared system command
     S-->>C: Checkout ready snapshot
@@ -351,11 +353,12 @@ sequenceDiagram
 ```
 
 The copied Workspace process-manager ledger and queue senders are reused in the
-new Session slice. Stripe idempotency is derived from environment, connected
-account, session ID, agreement version, and attempt. The Session DO deduplicates
-the Checkout result callback. Queue consumers report resolved outcomes as commands
-and never enqueue the next domain step directly. Lets Haggle has no payment
-completion callback or `paid` state.
+new Session slice. Stripe idempotency is derived from the verified merchant
+account, session ID, agreement version, and attempt. Before the POST, Workflows
+resolves the current Nango binding and proves it still points at the account frozen
+in the agreement. The Session DO deduplicates the Checkout result command. Queue
+consumers report resolved outcomes as commands and never enqueue the next domain
+step directly. Lets Haggle has no payment completion callback or `paid` state.
 
 ## Authorization matrix
 
@@ -369,7 +372,7 @@ completion callback or `paid` state.
 | Accept current proposal   | On customer turn               | On owner turn               | No                           |
 | Close or decline          | Own role rules                 | Yes                         | Expiry only                  |
 | Prepare Checkout          | No direct call                 | No direct call              | Frozen agreement only        |
-| Retrieve agreement        | No                             | Scoped merchant credential  | Internal support only         |
+| Retrieve agreement        | No                             | Scoped merchant credential  | Internal support only        |
 
 Server-side authorization is load-bearing. Hiding an owner control in React is not
 authorization.
@@ -420,10 +423,10 @@ Instrument only what helps the demo and debugging:
 - Session DO initialization to both notification deliveries
 - command to synchronized snapshot on both clients
 - second-party acceptance to Checkout-ready URL
-- Stripe webhook receipt to paid snapshot
+- Checkout preparation latency and attention reason
 - queue age and retry count by effect type
 - structured command rejection codes without tokens or full emails
 
 Keep a debug page behind Clerk that shows offer version, session version, current
-turn, last effect, Checkout state, and webhook state. This is more valuable during
-a hackathon than a broad analytics system.
+turn, last effect, Checkout state, connection state, and catalog freshness. This
+is more valuable during a hackathon than a broad analytics system.

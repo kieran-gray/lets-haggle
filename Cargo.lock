@@ -835,7 +835,6 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "async-trait",
- "base64",
  "chrono",
  "serde",
  "serde-wasm-bindgen",
@@ -880,6 +879,7 @@ dependencies = [
  "chrono",
  "getrandom 0.3.4",
  "hex",
+ "hmac",
  "lets-haggle-cloud-core",
  "lets-haggle-event-sourcing-rs",
  "lets-haggle-workers-shared",

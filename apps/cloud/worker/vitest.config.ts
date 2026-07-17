@@ -13,6 +13,14 @@ export default defineWorkersConfig({
               "http://localhost:5173,http://localhost:5174,http://localhost:5175",
             DEFAULT_BATCH_SIZE: "10000",
             HAGGLE_GATEWAY_SECRET: "changeme",
+            NANGO_SECRET_KEY: "nango_test_secret",
+            NANGO_WEBHOOK_SECRET: "nango_test_webhook_secret",
+            NANGO_STRIPE_LIVE_INTEGRATION_ID:
+              "stripe-app-sandbox-external-live",
+            NANGO_STRIPE_SANDBOX_APP_DOMAIN: "chnlink_test",
+            NANGO_STRIPE_LIVE_APP_DOMAIN: "chnlink_test",
+            NANGO_STRIPE_WEBHOOK_URL:
+              "https://app.example.com/api/v1/stripe/nango/webhook",
             HAGGLE_MERCHANT_AGREEMENT_KEYS: JSON.stringify([
               {
                 key: "lh_test_merchant_agreement_key",

@@ -1,7 +1,25 @@
-import { SELF } from "cloudflare:test";
+import { SELF, env, fetchMock } from "cloudflare:test";
 import { describe, it, expect } from "vitest";
 
 describe("Worker", () => {
+  const nangoSignature = async (body: string) => {
+    const key = await crypto.subtle.importKey(
+      "raw",
+      new TextEncoder().encode("nango_test_webhook_secret"),
+      { name: "HMAC", hash: "SHA-256" },
+      false,
+      ["sign"],
+    );
+    const signature = await crypto.subtle.sign(
+      "HMAC",
+      key,
+      new TextEncoder().encode(body),
+    );
+    return Array.from(new Uint8Array(signature), (byte) =>
+      byte.toString(16).padStart(2, "0"),
+    ).join("");
+  };
+
   describe("General", () => {
     it("responds with 404 for unknown routes", async () => {
       const response = await SELF.fetch("http://example.com/unknown-route");
@@ -163,16 +181,18 @@ describe("Worker", () => {
       billing_mode: "subscription",
       billing_interval: "month",
       checkout: {
-        mode: "stripe_hosted",
-        stripe_connected_account_id: "acct_test",
+        mode: "merchant_managed",
+        stripe_connection_id: null,
+        stripe_connected_account_id: null,
         success_url: "https://shop.example.com/checkout/success",
         cancel_url: "https://shop.example.com/checkout/cancel",
       },
       catalog_snapshot: [
         {
           item_id: "itm_platform",
-          stripe_product_id: "prod_test",
-          stripe_price_id: "price_test",
+          stripe_catalog_price_id: null,
+          stripe_product_id: null,
+          stripe_price_id: null,
           name: "Platform",
           description: "One customer-visible package",
           unit_amount: 24900,
@@ -262,6 +282,314 @@ describe("Worker", () => {
     });
   });
 
+  describe("Stripe connections", () => {
+    const headers = {
+      "Content-Type": "application/json",
+      Origin: "http://localhost:5173",
+      Authorization: "Bearer SUCCESS-token",
+    };
+
+    const command = (type: string, payload: Record<string, unknown>) =>
+      SELF.fetch("http://example.com/api/v1/command", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          type: "StripeConnection",
+          payload: {
+            type,
+            payload: { organisation_id: "org_test", ...payload },
+          },
+        }),
+      });
+
+    const listConnections = () =>
+      SELF.fetch("http://example.com/api/v1/query", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          type: "StripeConnection",
+          payload: {
+            type: "ListStripeConnections",
+            payload: { organisation_id: "org_test" },
+          },
+        }),
+      });
+
+    it("creates one stable sandbox connection without exposing Nango identity", async () => {
+      const first = await command("InitiateStripeConnection", {
+        environment: "sandbox",
+      });
+      expect(first.status).toBe(200);
+      const result = (await first.json()) as {
+        stripe_connection_id: string;
+      };
+
+      const duplicate = await command("InitiateStripeConnection", {
+        environment: "sandbox",
+      });
+      expect(duplicate.status).toBe(200);
+      expect(await duplicate.json()).toEqual(result);
+
+      const forgedActivation = await command("ActivateStripeConnection", {
+        stripe_connection_id: result.stripe_connection_id,
+        environment: "sandbox",
+        provider_config_key: "stripe-app-sandbox",
+        nango_connection_id: "forged",
+        stripe_account_id: "acct_forged",
+        display_name: "Forged",
+      });
+      expect(forgedActivation.status).toBe(403);
+
+      let connection:
+        | {
+            stripe_connection_id: string;
+            environment: string;
+            state: string;
+            nango_connection_id?: string;
+          }
+        | undefined;
+      for (let attempt = 0; attempt < 20 && !connection; attempt += 1) {
+        const response = await listConnections();
+        expect(response.status).toBe(200);
+        const connections = (await response.json()) as Array<
+          NonNullable<typeof connection>
+        >;
+        connection = connections.find(
+          (item) => item.stripe_connection_id === result.stripe_connection_id,
+        );
+        if (!connection)
+          await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+
+      expect(connection).toMatchObject({
+        stripe_connection_id: result.stripe_connection_id,
+        environment: "sandbox",
+        state: "pending",
+      });
+      expect(connection).not.toHaveProperty("nango_connection_id");
+
+      const internalLookup = await SELF.fetch(
+        "http://example.com/api/v1/query",
+        {
+          method: "POST",
+          headers,
+          body: JSON.stringify({
+            type: "StripeConnection",
+            payload: {
+              type: "ResolveStripeConnectionForIntegration",
+              payload: {
+                organisation_id: "org_test",
+                stripe_connection_id: result.stripe_connection_id,
+              },
+            },
+          }),
+        },
+      );
+      expect(internalLookup.status).toBe(403);
+
+      const aborted = await SELF.fetch(
+        "http://example.com/api/v1/stripe/nango/abort",
+        {
+          method: "POST",
+          headers,
+          body: JSON.stringify({
+            environment: "sandbox",
+            stripe_connection_id: result.stripe_connection_id,
+            reason: "window_closed",
+          }),
+        },
+      );
+      expect(aborted.status).toBe(204);
+
+      let abortProjected = false;
+      for (let attempt = 0; attempt < 20; attempt += 1) {
+        const response = await listConnections();
+        expect(response.status).toBe(200);
+        const connections = (await response.json()) as Array<{
+          stripe_connection_id: string;
+          state: string;
+          last_error_code?: string;
+        }>;
+        const updated = connections.find(
+          (item) => item.stripe_connection_id === result.stripe_connection_id,
+        );
+        if (updated?.state === "auth_error") {
+          expect(updated.last_error_code).toBe("authorization_cancelled");
+          abortProjected = true;
+          break;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      expect(abortProjected).toBe(true);
+
+      fetchMock.activate();
+      fetchMock
+        .get("https://api.nango.dev")
+        .intercept({ method: "GET", path: "/proxy/v1/account" })
+        .reply(
+          200,
+          JSON.stringify({
+            id: "acct_catalog_test",
+            business_profile: { name: "Catalog merchant" },
+          }),
+        );
+      const webhookBody = JSON.stringify({
+        type: "auth",
+        operation: "creation",
+        success: true,
+        connectionId: "nango_catalog_test",
+        providerConfigKey: "stripe-app-sandbox",
+        tags: {
+          organization_id: "org_test",
+          stripe_connection_id: result.stripe_connection_id,
+          stripe_environment: "sandbox",
+        },
+      });
+      const webhook = await SELF.fetch(
+        "http://example.com/api/v1/stripe/nango/webhook",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-Nango-Hmac-Sha256": await nangoSignature(webhookBody),
+          },
+          body: webhookBody,
+        },
+      );
+      expect(webhook.status).toBe(200);
+      fetchMock.assertNoPendingInterceptors();
+
+      let catalogRequested = false;
+      for (let attempt = 0; attempt < 20; attempt += 1) {
+        const response = await listConnections();
+        expect(response.status).toBe(200);
+        const connections = (await response.json()) as Array<{
+          stripe_connection_id: string;
+          state: string;
+          stripe_account_id?: string;
+          catalog?: { state: string };
+        }>;
+        const updated = connections.find(
+          (item) => item.stripe_connection_id === result.stripe_connection_id,
+        );
+        if (
+          updated?.state === "active" &&
+          updated.stripe_account_id === "acct_catalog_test" &&
+          updated.catalog?.state === "syncing"
+        ) {
+          catalogRequested = true;
+          break;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      expect(catalogRequested).toBe(true);
+
+      const refresh = () =>
+        SELF.fetch("http://example.com/api/v1/command", {
+          method: "POST",
+          headers,
+          body: JSON.stringify({
+            type: "StripeCatalog",
+            payload: {
+              type: "RequestStripeCatalogSync",
+              payload: {
+                organisation_id: "org_test",
+                stripe_connection_id: result.stripe_connection_id,
+              },
+            },
+          }),
+        });
+      const firstRefresh = await refresh();
+      expect(firstRefresh.status).toBe(200);
+      const firstRefreshResult = await firstRefresh.json();
+      const duplicateRefresh = await refresh();
+      expect(duplicateRefresh.status).toBe(200);
+      expect(await duplicateRefresh.json()).toEqual(firstRefreshResult);
+
+      const { stripe_catalog_id: stripeCatalogId, sync_id: syncId } =
+        firstRefreshResult as {
+          stripe_catalog_id: string;
+          sync_id: string;
+        };
+      const organisation = env.ORGANISATION.getByName("org_test");
+      const completed = await organisation.fetch(
+        "https://durable.lets-haggle.invalid/api/command",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-User-Info": JSON.stringify({
+              user_id: "lets-haggle-internal-test",
+              email: null,
+              phone_number: null,
+              first_name: null,
+              last_name: null,
+              name: null,
+              organisation_id: null,
+              organisation_role: null,
+            }),
+          },
+          body: JSON.stringify({
+            type: "StripeCatalog",
+            payload: {
+              type: "RecordStripeCatalogSyncSucceeded",
+              payload: {
+                organisation_id: "org_test",
+                stripe_catalog_id: stripeCatalogId,
+                sync_id: syncId,
+                products: [
+                  {
+                    catalog_product_id:
+                      "00000000-0000-0000-0000-000000000000",
+                    stripe_product_id: "prod_test",
+                    name: "Platform",
+                    description: "One customer-visible package",
+                    active: true,
+                  },
+                ],
+                prices: [
+                  {
+                    catalog_price_id:
+                      "00000000-0000-0000-0000-000000000000",
+                    catalog_product_id:
+                      "00000000-0000-0000-0000-000000000000",
+                    stripe_price_id: "price_test",
+                    stripe_product_id: "prod_test",
+                    active: true,
+                    currency: "gbp",
+                    unit_amount: 24_900,
+                    price_type: "recurring",
+                    recurring_interval: "month",
+                    recurring_interval_count: 1,
+                    tax_behavior: "unspecified",
+                  },
+                ],
+              },
+            },
+          }),
+        },
+      );
+      expect(completed.status).toBe(200);
+    });
+
+    it("rejects unsigned Nango callbacks", async () => {
+      const response = await SELF.fetch(
+        "http://example.com/api/v1/stripe/nango/webhook",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            type: "auth",
+            operation: "creation",
+            success: true,
+          }),
+        },
+      );
+
+      expect(response.status).toBe(401);
+    });
+  });
+
   describe("Haggle sessions", () => {
     const ownerHeaders = {
       "Content-Type": "application/json",
@@ -280,13 +608,15 @@ describe("Worker", () => {
       billing_interval: "month",
       checkout: {
         mode: "stripe_hosted",
-        stripe_connected_account_id: "acct_test",
+        stripe_connection_id: null,
+        stripe_connected_account_id: null,
         success_url: "https://shop.example.com/checkout/success",
         cancel_url: "https://shop.example.com/checkout/cancel",
       },
       catalog_snapshot: [
         {
           item_id: "itm_platform",
+          stripe_catalog_price_id: null,
           stripe_product_id: "prod_test",
           stripe_price_id: "price_test",
           name: "Platform",
@@ -401,7 +731,70 @@ describe("Worker", () => {
       );
 
     it("preserves exact terms through two-party counters and reconnects", async () => {
-      const create = await ownerCommand("CreateOffer", { configuration });
+      type StripeWorkbench = {
+        stripe_connections: Array<{
+          stripe_connection_id: string;
+          stripe_account_id: string;
+          state: string;
+        }>;
+        stripe_catalogs: Array<{
+          stripe_connection_id: string;
+          prices: Array<{ catalog_price_id: string }>;
+        }>;
+      };
+      let stripe: StripeWorkbench | undefined;
+      for (let attempt = 0; attempt < 20; attempt += 1) {
+        const workbench = await SELF.fetch(
+          "http://example.com/api/v1/query",
+          {
+            method: "POST",
+            headers: ownerHeaders,
+            body: JSON.stringify({
+              type: "Offer",
+              payload: {
+                type: "GetOfferWorkbench",
+                payload: {
+                  organisation_id: "org_test",
+                  offer_id: null,
+                },
+              },
+            }),
+          },
+        );
+        expect(workbench.status).toBe(200);
+        const candidate = (await workbench.json()) as StripeWorkbench;
+        if (candidate.stripe_catalogs.some((catalog) => catalog.prices.length)) {
+          stripe = candidate;
+          break;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      expect(stripe).toBeDefined();
+      const stripeWorkbench = stripe as StripeWorkbench;
+      const stripeConnection = stripeWorkbench.stripe_connections.find(
+        (connection) => connection.state === "active",
+      );
+      const stripeCatalog = stripeWorkbench.stripe_catalogs.find(
+        (catalog) =>
+          catalog.stripe_connection_id ===
+          stripeConnection?.stripe_connection_id,
+      );
+      expect(stripeConnection).toBeDefined();
+      expect(stripeCatalog?.prices[0]).toBeDefined();
+      const stripeConfiguration = structuredClone(configuration);
+      stripeConfiguration.checkout.stripe_connection_id =
+        stripeConnection?.stripe_connection_id ?? null;
+      stripeConfiguration.checkout.stripe_connected_account_id =
+        "acct_browser_forgery";
+      stripeConfiguration.catalog_snapshot[0].stripe_catalog_price_id =
+        stripeCatalog?.prices[0].catalog_price_id ?? null;
+      stripeConfiguration.catalog_snapshot[0].stripe_product_id =
+        "prod_browser_forgery";
+      stripeConfiguration.catalog_snapshot[0].unit_amount = 1;
+
+      const create = await ownerCommand("CreateOffer", {
+        configuration: stripeConfiguration,
+      });
       expect(create.status).toBe(200);
       const { offer_id: offerId } = (await create.json()) as {
         offer_id: string;
@@ -592,7 +985,7 @@ describe("Worker", () => {
         total: 22_900,
         terms_hash: ownerView.current_proposal.terms_hash,
         checkout_mode: "stripe_hosted",
-        stripe_connected_account_id: "acct_test",
+        stripe_connected_account_id: "acct_catalog_test",
         items: [
           {
             item_id: "itm_platform",

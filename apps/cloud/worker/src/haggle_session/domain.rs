@@ -1001,10 +1001,11 @@ fn validate_proposal(
 fn checkout_configuration_ready(session: &HaggleSession) -> bool {
     let configuration = &session.initialization.private_offer_configuration;
     let checkout = &configuration.checkout;
-    checkout
-        .stripe_connected_account_id
-        .as_deref()
-        .is_some_and(|value| value.starts_with("acct_"))
+    checkout.stripe_connection_id.is_some()
+        && checkout
+            .stripe_connected_account_id
+            .as_deref()
+            .is_some_and(|value| value.starts_with("acct_"))
         && checkout
             .success_url
             .as_deref()
@@ -1125,6 +1126,7 @@ mod tests {
         let catalog_snapshot = vec![
             OfferCatalogItemSnapshot {
                 item_id: "seats".into(),
+                stripe_catalog_price_id: None,
                 stripe_product_id: None,
                 stripe_price_id: None,
                 name: "Team seats".into(),
@@ -1135,6 +1137,7 @@ mod tests {
             },
             OfferCatalogItemSnapshot {
                 item_id: "support".into(),
+                stripe_catalog_price_id: None,
                 stripe_product_id: None,
                 stripe_price_id: None,
                 name: "Priority support".into(),
@@ -1229,6 +1232,7 @@ mod tests {
                 billing_interval: Some(BillingInterval::Month),
                 checkout: OfferCheckoutConfiguration {
                     mode: OfferCheckoutMode::MerchantManaged,
+                    stripe_connection_id: None,
                     stripe_connected_account_id: None,
                     success_url: None,
                     cancel_url: None,

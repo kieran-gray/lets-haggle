@@ -16,6 +16,14 @@
       "enabled": true,
     },
   },
+  "secrets": {
+    "required": [
+      "HAGGLE_GATEWAY_SECRET",
+      "HAGGLE_MERCHANT_AGREEMENT_KEYS",
+      "NANGO_SECRET_KEY",
+      "NANGO_WEBHOOK_SECRET",
+    ],
+  },
   "services": [
     {
       "binding": "AUTH_SERVICE_API",
@@ -55,5 +63,9 @@
   "vars": {
     "ALLOWED_ORIGINS": "https://app.lets-haggle.com",
     "DEFAULT_BATCH_SIZE": "10000",
+    "NANGO_STRIPE_LIVE_INTEGRATION_ID": "stripe-app-sandbox-external-live",
+    "NANGO_STRIPE_SANDBOX_APP_DOMAIN": "chnlink_61V3fRUbefthoypKa416zEfrFSiMCMJc",
+    "NANGO_STRIPE_LIVE_APP_DOMAIN": "chnlink_61V3fRUbefthoypKa416zEfrFSiMCMJc",
+    "NANGO_STRIPE_WEBHOOK_URL": "https://app.lets-haggle.com/api/v1/stripe/nango/webhook",
   },
 }

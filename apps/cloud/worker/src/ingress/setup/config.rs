@@ -1,3 +1,4 @@
+use lets_haggle_cloud_core::StripeEnvironment;
 use lets_haggle_workers_shared::{ConfigTrait, SetupError};
 use serde::Deserialize;
 use worker::Env;
@@ -7,6 +8,33 @@ pub struct Config {
     pub allowed_origins: Vec<String>,
     pub haggle_gateway_secret: String,
     pub merchant_agreement_keys: Vec<MerchantAgreementKey>,
+    pub nango: NangoConfig,
+}
+
+#[derive(Clone)]
+pub struct NangoConfig {
+    pub secret_key: String,
+    pub webhook_secret: String,
+    pub live_integration_id: String,
+    pub sandbox_app_domain: Option<String>,
+    pub live_app_domain: Option<String>,
+    pub stripe_webhook_url: Option<String>,
+}
+
+impl NangoConfig {
+    pub fn integration_id(&self, environment: StripeEnvironment) -> &str {
+        match environment {
+            StripeEnvironment::Sandbox => "stripe-app-sandbox",
+            StripeEnvironment::Live => &self.live_integration_id,
+        }
+    }
+
+    pub fn app_domain(&self, environment: StripeEnvironment) -> Option<&str> {
+        match environment {
+            StripeEnvironment::Sandbox => self.sandbox_app_domain.as_deref(),
+            StripeEnvironment::Live => self.live_app_domain.as_deref(),
+        }
+    }
 }
 
 #[derive(Clone, Deserialize)]
@@ -36,10 +64,19 @@ impl ConfigTrait<Config> for Config {
                 "HAGGLE_MERCHANT_AGREEMENT_KEYS must contain scoped keys".to_string(),
             ));
         }
+        let nango = NangoConfig {
+            secret_key: secret_or_var(env, "NANGO_SECRET_KEY")?,
+            webhook_secret: secret_or_var(env, "NANGO_WEBHOOK_SECRET")?,
+            live_integration_id: required_identifier(env, "NANGO_STRIPE_LIVE_INTEGRATION_ID")?,
+            sandbox_app_domain: optional_identifier(env, "NANGO_STRIPE_SANDBOX_APP_DOMAIN")?,
+            live_app_domain: optional_identifier(env, "NANGO_STRIPE_LIVE_APP_DOMAIN")?,
+            stripe_webhook_url: optional_https_url(env, "NANGO_STRIPE_WEBHOOK_URL")?,
+        };
         Ok(Self {
             allowed_origins,
             haggle_gateway_secret,
             merchant_agreement_keys,
+            nango,
         })
     }
 }
@@ -49,4 +86,53 @@ fn secret_or_var(env: &Env, name: &str) -> Result<String, SetupError> {
         .map(|value| value.to_string())
         .or_else(|_| env.var(name).map(|value| value.to_string()))
         .map_err(|error| SetupError::MissingVariable(format!("{name}: {error}")))
+}
+
+fn required_identifier(env: &Env, name: &str) -> Result<String, SetupError> {
+    let value = env
+        .var(name)
+        .map_err(|error| SetupError::MissingVariable(format!("{name}: {error}")))?
+        .to_string();
+    validate_identifier(name, value)
+}
+
+fn optional_identifier(env: &Env, name: &str) -> Result<Option<String>, SetupError> {
+    let Ok(value) = env.var(name) else {
+        return Ok(None);
+    };
+    let value = value.to_string();
+    if value.trim().is_empty() {
+        return Ok(None);
+    }
+    validate_identifier(name, value).map(Some)
+}
+
+fn validate_identifier(name: &str, value: String) -> Result<String, SetupError> {
+    if value.is_empty()
+        || value.len() > 128
+        || !value
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
+    {
+        return Err(SetupError::InvalidVariable(format!(
+            "{name} must be an integration or channel identifier"
+        )));
+    }
+    Ok(value)
+}
+
+fn optional_https_url(env: &Env, name: &str) -> Result<Option<String>, SetupError> {
+    let Ok(value) = env.var(name) else {
+        return Ok(None);
+    };
+    let value = value.to_string();
+    if value.trim().is_empty() {
+        return Ok(None);
+    }
+    if value.len() > 2048 || !value.starts_with("https://") {
+        return Err(SetupError::InvalidVariable(format!(
+            "{name} must be a public HTTPS URL"
+        )));
+    }
+    Ok(Some(value))
 }

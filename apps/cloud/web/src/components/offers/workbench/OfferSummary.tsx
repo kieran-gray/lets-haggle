@@ -13,6 +13,7 @@ export default function OfferSummary({
   lifecycle,
   dirty,
   total,
+  totalReady,
   currency,
   billingMode,
   billingInterval,
@@ -24,6 +25,7 @@ export default function OfferSummary({
   lifecycle: OfferLifecycle;
   dirty: boolean;
   total: number;
+  totalReady: boolean;
   currency: string;
   billingMode: "one_time" | "subscription";
   billingInterval: "month" | "year" | null;
@@ -43,13 +45,19 @@ export default function OfferSummary({
           </span>
           {dirty && <span className="text-warning text-[10px]">Unsaved</span>}
         </div>
-        <p className="mt-5 font-mono text-2xl font-semibold tracking-tight tabular-nums">
-          {formatOfferMoney(total, currency)}
+        <p
+          className={`mt-5 font-mono font-semibold tracking-tight ${
+            totalReady ? "text-2xl tabular-nums" : "text-lg"
+          }`}
+        >
+          {totalReady ? formatOfferMoney(total, currency) : "Choose a Price"}
         </p>
         <p className="text-base-content/45 mt-1 text-[10px] tracking-[0.1em] uppercase">
-          {billingMode === "one_time"
-            ? "One time"
-            : `Per ${billingInterval ?? "term"}`}
+          {totalReady
+            ? billingMode === "one_time"
+              ? "One time"
+              : `Per ${billingInterval ?? "term"}`
+            : "Starting total"}
         </p>
         <dl className="border-base-300 mt-5 space-y-3 border-t pt-4 text-xs">
           <div className="flex justify-between gap-3">

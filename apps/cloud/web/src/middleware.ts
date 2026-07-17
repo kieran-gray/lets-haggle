@@ -1,7 +1,11 @@
 import { clerkMiddleware, createRouteMatcher } from "@clerk/astro/server";
+import { env } from "cloudflare:workers";
 import { defineMiddleware, sequence } from "astro:middleware";
+import { runSpecServer } from "@/lib/api";
+import { stripeConnectionSpecs } from "@/lib/api/descriptors";
 import { routes } from "@/lib/routes";
 import { SECURITY_HEADERS } from "@/lib/security-headers";
+import { completedInitialStripeSetup } from "@/lib/stripe/readiness";
 
 const securityHeaders = defineMiddleware(async (_context, next) => {
   const response = await next();
@@ -32,11 +36,9 @@ const securityHeaders = defineMiddleware(async (_context, next) => {
   }
 });
 
-const isPublicRoute = createRouteMatcher([
-  "/sign-in(.*)",
-  "/sign-up(.*)",
-]);
+const isPublicRoute = createRouteMatcher(["/sign-in(.*)", "/sign-up(.*)"]);
 const isOnboardingRoute = createRouteMatcher(["/onboarding(.*)"]);
+const isNangoWebhook = createRouteMatcher(["/api/v1/stripe/nango/webhook"]);
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
@@ -47,6 +49,7 @@ const sameOriginApi = defineMiddleware(async (context, next) => {
   if (!url.pathname.startsWith("/api/")) return next();
   if (SAFE_METHODS.has(request.method)) return next();
   if (isPublicRoute(request)) return next();
+  if (isNangoWebhook(request)) return next();
 
   const secFetchSite = request.headers.get("sec-fetch-site");
   if (secFetchSite !== null && secFetchSite !== "same-origin") {
@@ -65,10 +68,55 @@ const clerk = clerkMiddleware((auth, context) => {
   const { userId, orgId, redirectToSignIn } = auth();
 
   if (isPublicRoute(context.request)) return;
+  if (isNangoWebhook(context.request)) return;
   if (!userId) return redirectToSignIn();
   if (!orgId && !isOnboardingRoute(context.request)) {
     return context.redirect(routes.onboarding);
   }
 });
 
-export const onRequest = sequence(securityHeaders, sameOriginApi, clerk);
+const stripeSetupRouting = defineMiddleware(async (context, next) => {
+  const { request } = context;
+  const path = new URL(request.url).pathname;
+  const productPage =
+    path === routes.home ||
+    path === routes.haggles ||
+    path.startsWith(`${routes.haggles}/`) ||
+    path === routes.offers ||
+    path.startsWith(`${routes.offers}/`) ||
+    path === routes.settings ||
+    path.startsWith(`${routes.settings}/`);
+
+  if (!productPage || !SAFE_METHODS.has(request.method)) return next();
+
+  const auth = context.locals.auth();
+  if (!auth.userId || !auth.orgId) return next();
+  const token = await auth.getToken();
+  if (!token) return next();
+
+  try {
+    const connections = await runSpecServer(
+      {
+        backend: env.BACKEND,
+        token,
+        orgId: auth.orgId,
+        publicUrl: env.PUBLIC_URL,
+      },
+      stripeConnectionSpecs.list(),
+    );
+    if (path !== routes.home && !completedInitialStripeSetup(connections)) {
+      return context.redirect(routes.home);
+    }
+  } catch {
+    return next();
+  }
+
+  return next();
+});
+
+export const onRequest = sequence(
+  securityHeaders,
+  sameOriginApi,
+  clerk,
+  stripeSetupRouting,
+);

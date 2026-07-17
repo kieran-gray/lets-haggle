@@ -20,7 +20,6 @@ tracing.workspace = true
 chrono.workspace = true
 
 async-trait = "0.1.89"
-base64 = { version = "0.22.1" }
 urlencoding = "2.1"
 wasm-bindgen = { workspace = true }
 serde-wasm-bindgen = "0.6"

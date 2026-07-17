@@ -1,0 +1,37 @@
+---
+import Layout from "@/layouts/Layout.astro";
+import AppShell from "@/layouts/AppShell.astro";
+import Island from "@/components/Island.astro";
+import PageColumn from "@/components/PageColumn.astro";
+import { api } from "@/lib/api";
+
+const org = await api.organisations.active(Astro.locals.auth());
+---
+
+<Layout
+  title="Stripe connection · Lets Haggle"
+  description="Connect the Stripe account Lets Haggle uses for Products, Prices, and Checkout."
+>
+  <AppShell org={org} breadcrumb={[{ label: "Settings" }, { label: "Stripe" }]}>
+    <PageColumn>
+      <header class="mx-auto w-full max-w-3xl">
+        <p
+          class="text-primary font-mono text-[10px] font-semibold tracking-[0.16em] uppercase"
+        >
+          Organisation settings
+        </p>
+        <h1 class="mt-2 text-2xl font-semibold tracking-tight text-balance">
+          Stripe connection
+        </h1>
+        <p
+          class="text-base-content/55 mt-2 max-w-2xl text-sm leading-6 text-pretty"
+        >
+          Connect once, then use the same imported Products and Prices across
+          every offer.
+        </p>
+      </header>
+
+      <Island name="StripeSettings" props={{ org }} />
+    </PageColumn>
+  </AppShell>
+</Layout>

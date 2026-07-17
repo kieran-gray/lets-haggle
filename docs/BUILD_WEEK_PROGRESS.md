@@ -1,6 +1,6 @@
 # Build week progress
 
-Last updated: 2026-07-16
+Last updated: 2026-07-17
 
 ## Planning
 
@@ -9,7 +9,7 @@ Implementation done in Codex Session: 019f6a84-77e3-77d0-aa95-55a63d5a3659
 
 ## MVP step 0: Copy and establish a green baseline
 
-Status: Complete
+Status: In progress
 
 ### Environment
 
@@ -86,10 +86,11 @@ Status: Complete
 ### Direction
 
 The retained cloud dashboard is being reshaped into an owner negotiation desk.
-Its primary navigation is limited to Haggles, Offers, Catalog, and Settings, with
-Install kept inside an offer. The defining visual is the Deal Spine: two mirrored
-offer trays meeting at a strong central agreement line. The palette uses warm
-paper, charcoal, mineral blue, muted brass, bottle green, and kiln rust.
+Its primary navigation is limited to Home, Haggles, and Offers, with
+organisation-wide controls in the bottom Settings menu and Offer-specific setup
+kept inside an Offer. The defining visual is the Deal Spine: two mirrored offer
+trays meeting at a strong central agreement line. The palette uses warm paper,
+charcoal, mineral blue, muted brass, bottle green, and kiln rust.
 
 The existing Clerk boundary, organization selection, custom islands, feedback
 states, query provider, and websocket runtime remain in place. Copied RAG routes
@@ -106,17 +107,16 @@ will stay unlinked until their backing code is removed in step 5.
 
 ### Implementation
 
-- The signed-in shell now exposes only Haggles, Offers, Catalog, and Settings.
-  Workspace switching, RAG navigation, documentation search, usage panels, and
-  workspace creation controls were removed from the shell without deleting their
-  backing code.
-- Root and organization changes route owners to Haggles. New product sections
-  bypass copied workspace routing while Clerk protection and onboarding remain in
-  place. Onboarding still creates one internal Offers workspace so the copied
-  control plane stays compatible during the carve-out.
-- New Haggles, Offers, Catalog, and Settings pages establish the owner desk. The
-  shared Deal Spine component mirrors the owner baseline and customer proposal
-  around one exact agreement line.
+- The signed-in shell now exposes Home, Haggles, and Offers as primary navigation
+  with a bottom Settings menu. Workspace switching, RAG navigation,
+  documentation search, usage panels, and workspace creation controls were
+  removed from the shell without deleting their backing code.
+- Root and organization changes route owners to Home. New product sections bypass
+  copied workspace routing while Clerk protection and onboarding remain in place.
+- Home, Haggles, and Offers establish the owner desk. Stripe Settings later reused
+  the retained organisation-settings pattern. The shared Deal Spine component
+  mirrors the owner baseline and customer proposal around one exact agreement
+  line.
 - The light and dark themes now use warm paper or charcoal with mineral blue,
   muted brass, bottle green, and kiln rust. Lets Haggle naming, favicon, auth
   layout, consent copy, theme storage keys, and page metadata replace the copied
@@ -290,15 +290,16 @@ MVP step 3 completed on 2026-07-16.
 
 ## MVP step 4: Add Stripe Checkout and agreement handoff
 
-Status: Complete
+Status: In progress: local implementation complete, credentialed sandbox gate pending
 
 ### Direction
 
 Checkout is an integration effect of the frozen Session agreement, never a
 browser-authored payment request or a reread of mutable Offer state. The Session
-aggregate owns the durable Checkout attempt. Workflows creates one direct-charge
-Checkout Session on the connected merchant account under a stable Stripe
-idempotency key.
+aggregate owns the durable Checkout attempt. The approved merchant self-service
+direction is a Stripe App installed into the merchant's existing account through
+Nango OAuth 2.0. Workflows will create Checkout through that merchant connection
+under the existing stable Stripe idempotency key.
 
 The merchant owns payment webhooks, fulfilment, refunds, disputes, and subscription
 lifecycle. Lets Haggle records Checkout preparation, readiness, handoff, and
@@ -309,10 +310,10 @@ payment flow. Redirect parameters remain navigation only and cannot claim paymen
 ### Progress
 
 - [x] Read and confirm the Phase 4 Stripe, event flow, security, protocol, UI, and package boundaries.
-- [x] Confirm direct charges plus merchant-owned payment lifecycle as the responsibility boundary.
+- [x] Confirm Stripe App authorization plus merchant-owned payment lifecycle as the responsibility boundary.
 - [x] Extend Stripe, Checkout, and authenticated agreement contracts.
 - [x] Add the Session Checkout preparation and handoff lifecycle.
-- [x] Add the direct-charge Checkout workflow and merchant-scoped agreement route.
+- [x] Add the Nango-proxied Checkout workflow and merchant-scoped agreement route.
 - [x] Connect role-safe Checkout states to the customer and owner surfaces.
 - [ ] Run the Phase 4 exit-condition test and record verification.
 
@@ -323,16 +324,18 @@ payment flow. Redirect parameters remain navigation only and cannot claim paymen
   infer a Checkout mode or agreement field.
 - Added deterministic agreement identities, an immutable merchant agreement
   manifest, and Session-owned Checkout preparation, ready, and attention state.
-- Added a frozen commerce queue job and Workflows consumer that creates Stripe
-  Checkout as a direct charge on the connected account. It uses inline Product
-  `price_data`, agreement-only metadata, and a stable Stripe idempotency key.
+- Added a frozen commerce queue job and Workflows consumer that resolves the
+  current internal Stripe connection and creates Stripe Checkout through Nango.
+  It uses inline Product `price_data`, agreement-only metadata, and a stable
+  Stripe idempotency key.
 - Added `GET /api/v1/agreements/{agreement_id}` with organisation-scoped merchant
   bearer credentials, constant-time comparison, and uniform not-found responses.
 - Added owner configuration for Stripe-hosted or merchant-managed handoff, a
   sealed-agreement panel in the owner desk, and role-safe Checkout handoff in the
   widget. Neither surface exposes a paid state.
-- Added the commerce queue bindings and required Stripe and merchant-agreement
-  secret declarations without deploying them.
+- Added the commerce queue bindings and required Nango and merchant-agreement
+  secret declarations without deploying them. Lets Haggle does not hold a Stripe
+  platform secret.
 
 ### Verification
 
@@ -351,9 +354,83 @@ payment flow. Redirect parameters remain navigation only and cannot claim paymen
 
 No deployment or remote-resource command was run.
 
-Phase 4 remains in progress. The remaining exit work is the pre-connected Stripe
-catalog reader and owner selector, then a Stripe test-mode run that repeats the
-same commerce job and confirms Stripe returns one logical Checkout Session.
+Phase 4 remains in progress only at the external validation boundary. The local
+implementation now uses Nango authorization, Product and Price synchronization,
+internal catalog selection, and Nango-proxied Checkout. The remaining exit work is
+the credentialed Stripe sandbox idempotency exercise in
+`BUILD_WEEK_DAY_2_PLAN.md`.
+
+### Build week day 2: Stripe App integration
+
+Date: 2026-07-17
+
+Status: In progress
+
+- [x] Record the Stripe App, Nango OAuth, manual catalog refresh, and
+      merchant-owned webhook decisions.
+- [x] Add shared Stripe connection contracts and deterministic organisation plus
+      environment IDs.
+- [x] Add the event-sourced Organisation `StripeConnection` aggregate.
+- [x] Add command authorization, event decoding, projection, queries, and
+      WebSocket invalidation.
+- [x] Protect activation and failure commands as trusted callback-only
+      transitions.
+- [x] Cover idempotent initiation, duplicate activation, account mismatch,
+      reauthorization, disconnect, and invalid replay.
+- [x] Port Nango authorization and signed lifecycle callback handling.
+- [x] Add initial and owner-requested Product and Price synchronization.
+- [x] Replace manual Stripe identifiers with imported catalog selection.
+- [x] Make Product and Price the first Offer decision and derive Stripe-owned details atomically.
+- [x] Route frozen Checkout creation through the Nango connection.
+- [ ] Exercise duplicate Checkout delivery with real Nango and Stripe sandbox credentials.
+
+The local Day 2 implementation is complete. A connection record is stable per
+organisation and sandbox or live environment. OAuth credentials and Nango
+connection IDs do not enter browser contracts, Offer commands, or owner
+projections. Reauthorization retains the verified Stripe account identity and
+rejects a callback for a different account. Administrative browser requests
+cannot forge connection activation or authorization failure.
+
+Initial authorization starts a bounded Product and Price synchronization. Owners
+can request another synchronization, and duplicate in-flight requests coalesce.
+Home is now a real action-led owner screen rather than a readiness redirect.
+Creating or selecting an organisation returns there. Until an active fixed
+one-time, monthly, or yearly Price is imported, product-page routing returns to
+Home and a SearchCrucible-style non-dismissable dialog owns environment choice,
+OAuth, verification, and automatic import as one flow. The demo and production
+product use this same path. Successful import is historical readiness, so a later
+disconnect does not lock a returning owner out of existing Offers or Haggles.
+Settings continues to own reconnect, refresh, and disconnect after setup.
+
+The Offer workbench no longer repeats integration setup: its one composite query
+automatically binds the active usable connection, and Product is the first Offer
+stage. The first eligible Price derives the Offer name when blank, currency,
+cadence, imported item, immutable amount, bounds, and Checkout connection in one
+state update. Additional items are filtered to that currency and cadence, and
+Offer details presents Stripe billing as source data. The server still resolves
+internal catalog IDs and overwrites all browser-supplied Stripe references and
+amounts before an Offer event is emitted.
+
+Checkout resolves the current active connection from the Organisation Durable
+Object, checks that it still maps to the frozen merchant account, and sends the
+Stripe form request through Nango. The stable Stripe idempotency key is forwarded
+with `nango-proxy-idempotency-key`; no backend Nango SDK or Stripe secret is
+required.
+
+| Gate                                       | Result  | Notes                                                                                        |
+| ------------------------------------------ | ------- | -------------------------------------------------------------------------------------------- |
+| Rust unit tests                            | Passed  | 56 tests across `cloud-core`, `workers-shared`, the cloud Worker, and Workflows.             |
+| Rust wasm-target Clippy                    | Passed  | All four changed Rust packages pass with warnings denied.                                    |
+| Rust formatting                            | Passed  | `cargo fmt --check` completed cleanly.                                                       |
+| Cloud Worker build                         | Passed  | The Worker WASM was rebuilt locally.                                                         |
+| Cloud Worker integration                   | Passed  | 14 tests, including signed Nango auth, catalog sync, and server-resolved Offer selections.   |
+| Workflows build                            | Passed  | The Nango catalog and Checkout consumers build for Workers.                                  |
+| Web typecheck                              | Passed  | Astro reports 0 errors and 5 non-blocking hints.                                             |
+| Web lint and tests                         | Passed  | ESLint reports no errors; 6 focused files and 18 tests pass.                                 |
+| Stripe sandbox duplicate-delivery exercise | Pending | Requires provisioned Nango and Stripe sandbox credentials; no remote provider call was made. |
+
+No deployment, Nango mutation, Stripe request, or remote-resource command was
+run.
 
 ## MVP step 5: Remove dead code and polish the demo
 

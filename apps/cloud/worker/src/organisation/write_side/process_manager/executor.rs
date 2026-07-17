@@ -1,8 +1,8 @@
 use anyhow::{Result, anyhow};
 use async_trait::async_trait;
-use lets_haggle_cloud_core::SessionInitialization;
+use lets_haggle_cloud_core::{CommerceQueueMessage, SessionInitialization};
 use lets_haggle_workers_shared::User;
-use worker::{Headers, Method, ObjectNamespace, Request, RequestInit};
+use worker::{Headers, Method, ObjectNamespace, Queue, Request, RequestInit};
 
 use crate::organisation::write_side::process_manager::Effect;
 
@@ -13,13 +13,17 @@ pub trait EffectExecutor {
     async fn execute(&self, effect: &Effect) -> Result<()>;
 }
 
-pub struct SessionEffectExecutor {
+pub struct OrganisationEffectExecutor {
     session_namespace: ObjectNamespace,
+    commerce_queue: Queue,
 }
 
-impl SessionEffectExecutor {
-    pub fn new(session_namespace: ObjectNamespace) -> Self {
-        Self { session_namespace }
+impl OrganisationEffectExecutor {
+    pub fn new(session_namespace: ObjectNamespace, commerce_queue: Queue) -> Self {
+        Self {
+            session_namespace,
+            commerce_queue,
+        }
     }
 
     async fn initialize(&self, initialization: &SessionInitialization) -> Result<()> {
@@ -60,12 +64,17 @@ impl SessionEffectExecutor {
 }
 
 #[async_trait(?Send)]
-impl EffectExecutor for SessionEffectExecutor {
+impl EffectExecutor for OrganisationEffectExecutor {
     async fn execute(&self, effect: &Effect) -> Result<()> {
         match effect {
             Effect::InitializeHaggleSession { initialization, .. } => {
                 self.initialize(initialization).await
             }
+            Effect::SynchronizeStripeCatalog { job, .. } => self
+                .commerce_queue
+                .send(&CommerceQueueMessage::SynchronizeStripeCatalog(job.clone()))
+                .await
+                .map_err(|error| anyhow!("Stripe catalog queue send failed: {error}")),
         }
     }
 }

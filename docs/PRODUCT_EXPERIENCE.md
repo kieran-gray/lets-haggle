@@ -196,11 +196,23 @@ agreement through the authenticated server-to-server endpoint.
 ### Offer setup
 
 The focal task is building one safe negotiation policy, not styling a widget.
+Creating or selecting an organisation opens Home. Before any other product
+screen, a required full-page dialog connects either the merchant's sandbox or
+live Stripe catalog and carries account verification through the automatic first
+import. This is the normal product path used by both demonstrations and production
+organisations.
+
+The dialog releases after importing an active fixed one-time, monthly, or yearly
+Price. That completion is remembered by durable projected history. Later
+authorization trouble appears as an attention state on Home and in Settings, but
+never blocks access to existing Offers or Haggles.
+
 Organize setup in this order:
 
 1. connect Stripe
-2. choose catalog items
-3. define baseline basket
+2. choose the first Product and Price, deriving Offer identity, currency, cadence,
+   and amount
+3. add any compatible catalog items and confirm the baseline basket
 4. define what the customer can change
 5. define internal limits and item dependencies
 6. set response expectations and notifications
@@ -230,7 +242,7 @@ Prioritize by actionability:
 - your turn
 - Checkout needs attention
 - awaiting customer
-- paid
+- Checkout ready
 - closed
 
 Do not copy a generic CRM table. Use a proposal-led inbox with current total,

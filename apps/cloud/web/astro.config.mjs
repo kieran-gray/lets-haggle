@@ -7,7 +7,10 @@ import tailwindcss from "@tailwindcss/vite";
 export default defineConfig({
   site: env.PUBLIC_URL,
   integrations: [clerk()],
-  adapter: cloudflare({ inspectorPort: false }),
+  adapter: cloudflare({
+    inspectorPort: false,
+    persistState: env.CI ? false : true,
+  }),
   output: "server",
   prefetch: {
     prefetchAll: true,

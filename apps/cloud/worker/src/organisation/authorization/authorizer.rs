@@ -76,6 +76,17 @@ mod tests {
     }
 
     #[test]
+    fn only_internal_callers_can_resolve_integration_credentials() {
+        let auth = Authorizer::new();
+        let admin = resolve_principal(&user("user-1", Some("Admin")));
+        let internal = resolve_principal(&User::internal("stripe-integration"));
+        let action = Action::Query(QueryAction::ResolveStripeConnectionForIntegration);
+
+        assert!(auth.authorize(&admin, &action).is_err());
+        assert!(auth.authorize(&internal, &action).is_ok());
+    }
+
+    #[test]
     fn member_cannot_read_owner_offers() {
         let auth = Authorizer::new();
         let principal = resolve_principal(&user("user-1", Some("member")));

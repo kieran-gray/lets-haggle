@@ -1,8 +1,7 @@
-use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64};
-use serde::{Deserialize, de::DeserializeOwned};
+use serde::Deserialize;
 use std::{error::Error, fmt};
-use tracing::error;
-use worker::{Fetch, Headers, Method, Request, RequestInit};
+
+use super::nango::{NangoError, WorkerNangoClient};
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct CheckoutSessionResponse {
@@ -21,7 +20,6 @@ pub struct ConnectedCheckoutLineItem {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ConnectedCheckoutRequest {
-    pub connected_account_id: String,
     pub mode: String,
     pub line_items: Vec<ConnectedCheckoutLineItem>,
     pub success_url: String,
@@ -66,46 +64,39 @@ impl StripeError {
 }
 
 pub struct WorkerStripeClient {
-    api_key: String,
+    nango: WorkerNangoClient,
+    provider_config_key: String,
+    nango_connection_id: String,
 }
 
 impl WorkerStripeClient {
-    pub fn new(api_key: String) -> Self {
-        Self { api_key }
+    pub fn new(
+        nango_secret_key: String,
+        provider_config_key: String,
+        nango_connection_id: String,
+    ) -> Self {
+        Self {
+            nango: WorkerNangoClient::new(nango_secret_key),
+            provider_config_key,
+            nango_connection_id,
+        }
     }
 
-    fn create_auth_headers(&self) -> Result<Headers, StripeError> {
-        let headers = Headers::new();
-        headers
-            .set(
-                "Authorization",
-                &format!("Basic {}", BASE64.encode(format!("{}:", self.api_key))),
-            )
-            .map_err(|error| StripeError::RequestFailed(error.to_string()))?;
-        headers
-            .set("Content-Type", "application/x-www-form-urlencoded")
-            .map_err(|error| StripeError::RequestFailed(error.to_string()))?;
-        Ok(headers)
-    }
-
-    pub async fn create_connected_checkout(
+    pub async fn create_checkout(
         &self,
         request: &ConnectedCheckoutRequest,
     ) -> Result<CheckoutSessionResponse, StripeError> {
-        let headers = self.create_auth_headers()?;
-        headers
-            .set("Stripe-Account", &request.connected_account_id)
-            .map_err(|error| StripeError::RequestFailed(error.to_string()))?;
-        headers
-            .set("Idempotency-Key", &request.idempotency_key)
-            .map_err(|error| StripeError::RequestFailed(error.to_string()))?;
         let session: CheckoutSessionResponse = self
-            .post_form(
-                "https://api.stripe.com/v1/checkout/sessions",
-                headers,
+            .nango
+            .proxy_post_form(
+                &self.provider_config_key,
+                &self.nango_connection_id,
+                "/v1/checkout/sessions",
                 &Self::connected_checkout_params(request),
+                &request.idempotency_key,
             )
-            .await?;
+            .await
+            .map_err(map_nango_error)?;
         if session.url.is_none() {
             return Err(StripeError::MissingUrl);
         }
@@ -147,43 +138,16 @@ impl WorkerStripeClient {
         }
         params
     }
+}
 
-    async fn post_form<T: DeserializeOwned>(
-        &self,
-        url: &str,
-        headers: Headers,
-        params: &[(String, String)],
-    ) -> Result<T, StripeError> {
-        let body = params
-            .iter()
-            .map(|(key, value)| {
-                format!(
-                    "{}={}",
-                    urlencoding::encode(key),
-                    urlencoding::encode(value)
-                )
-            })
-            .collect::<Vec<_>>()
-            .join("&");
-        let mut init = RequestInit::new();
-        init.with_method(Method::Post)
-            .with_headers(headers)
-            .with_body(Some(body.into()));
-        let request = Request::new_with_init(url, &init)
-            .map_err(|error| StripeError::RequestFailed(error.to_string()))?;
-        let mut response = Fetch::Request(request).send().await.map_err(|error| {
-            StripeError::RequestFailed(format!("HTTP request could not complete: {error}"))
-        })?;
-        let status = response.status_code();
-        if !(200..300).contains(&status) {
-            let message = response.text().await.unwrap_or_default();
-            error!(status, %message, "Stripe API response needs attention");
-            return Err(StripeError::ApiResponse { status, message });
-        }
-        response
-            .json()
-            .await
-            .map_err(|error| StripeError::InvalidResponse(error.to_string()))
+fn map_nango_error(error: NangoError) -> StripeError {
+    match error {
+        NangoError::RequestFailed(message) => StripeError::RequestFailed(message),
+        NangoError::ApiResponse { status } => StripeError::ApiResponse {
+            status,
+            message: "Nango-proxied Stripe request was rejected".into(),
+        },
+        NangoError::InvalidResponse(message) => StripeError::InvalidResponse(message),
     }
 }
 
@@ -194,7 +158,6 @@ mod tests {
     #[test]
     fn checkout_uses_inline_price_data_and_opaque_agreement_metadata() {
         let params = WorkerStripeClient::connected_checkout_params(&ConnectedCheckoutRequest {
-            connected_account_id: "acct_123".into(),
             mode: "payment".into(),
             line_items: vec![ConnectedCheckoutLineItem {
                 product_id: "prod_123".into(),

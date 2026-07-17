@@ -8,6 +8,7 @@ import { api, type ActiveOrg } from "@/lib/api";
 import { routes } from "@/lib/routes";
 import type { IconName } from "@/lib/icons";
 import Icon from "@/components/Icon.astro";
+import SettingsMenu from "@/components/SettingsMenu.astro";
 import ThemeToggle from "@/components/ThemeToggle.astro";
 import ToastMount from "@/components/feedback/ToastMount.astro";
 
@@ -28,6 +29,7 @@ const auth = Astro.locals.auth();
 const org = suppliedOrg ?? (await api.organisations.active(auth));
 
 const navItems: { label: string; href: string; icon: IconName }[] = [
+  { label: "Home", href: routes.home, icon: "home" },
   { label: "Haggles", href: routes.haggles, icon: "swap" },
   { label: "Offers", href: routes.offers, icon: "stack" },
 ];
@@ -124,7 +126,7 @@ const navItems: { label: string; href: string; icon: IconName }[] = [
       class="is-drawer-close:w-14 is-drawer-open:w-60 is-drawer-close:overflow-visible is-drawer-open:overflow-hidden bg-base-100 border-base-300 flex min-h-full flex-col items-start border-r"
     >
       <a
-        href={routes.haggles}
+        href={routes.home}
         class="border-base-300 is-drawer-close:justify-center flex h-16 w-full shrink-0 items-center gap-3 border-b px-3"
       >
         <img
@@ -153,7 +155,7 @@ const navItems: { label: string; href: string; icon: IconName }[] = [
           </div>
           <OrganizationSwitcher
             hidePersonal={true}
-            afterCreateOrganizationUrl="/onboarding"
+            afterCreateOrganizationUrl={routes.home}
             afterSelectOrganizationUrl="/"
             afterLeaveOrganizationUrl="/"
             appearance={{
@@ -203,8 +205,13 @@ const navItems: { label: string; href: string; icon: IconName }[] = [
 
       <Show when="signed-in">
         <div class="border-base-300 w-full shrink-0 border-t">
+          <SettingsMenu
+            stripeHref={routes.stripeSettings}
+            active={path.startsWith(routes.settings)}
+          />
+
           <div
-            class="is-drawer-close:justify-center flex items-center gap-2 px-4 py-3"
+            class="border-base-300 is-drawer-close:justify-center flex items-center gap-2 border-t px-4 py-3"
           >
             <UserButton />
             <span
@@ -268,6 +275,15 @@ const navItems: { label: string; href: string; icon: IconName }[] = [
           path === href || (href !== "/" && path.startsWith(`${href}/`)),
         );
       });
+    document
+      .querySelectorAll<HTMLElement>("[data-settings-trigger]")
+      .forEach((trigger) => {
+        const prefix = trigger.dataset.settingsPrefix ?? "/settings";
+        trigger.classList.toggle(
+          "active",
+          path === prefix || path.startsWith(`${prefix}/`),
+        );
+      });
   }
 
   function bindDrawerPersist() {
@@ -314,6 +330,8 @@ const navItems: { label: string; href: string; icon: IconName }[] = [
     syncActiveNav();
     bindDrawerPersist();
     watchOrganisation();
+    const settings = document.getElementById("settings-menu");
+    if (settings?.matches(":popover-open")) settings.hidePopover();
   }
 
   if (!shellWindow.__lhShellBound) {

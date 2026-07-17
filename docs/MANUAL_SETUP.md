@@ -4,9 +4,9 @@ This checklist takes the current Lets Haggle runtime from a local build to a
 Cloudflare-hosted sandbox using Clerk development credentials, Stripe test mode,
 Cloudflare Turnstile, and Cloudflare Email Service.
 
-Do not use this setup for live payments. Self-serve Stripe Connect onboarding,
-catalog synchronization, Connect lifecycle handling, and explicit test versus
-live environment enforcement are not complete.
+Do not use this setup for live payments. Stripe App authorization, catalog
+synchronization, and test versus live connection records are implemented, but the
+credentialed Stripe sandbox and idempotency acceptance exercise is still required.
 
 The static site in `apps/marketing` is outside this product sandbox checklist. Do
 not deploy it until its domain and hosting resources have been provisioned.
@@ -219,7 +219,8 @@ configuration.
 | `CLOUDFLARE_TURNSTILE_SECRET_KEY`  | Widget                   | Copy from the sandbox Turnstile widget      |
 | `HAGGLE_MERCHANT_AGREEMENT_KEYS`   | Control plane            | JSON array scoped by Clerk organization     |
 | `CLERK_SECRET_KEY`                 | Web and Workflows        | Copy the Clerk development secret into both |
-| `STRIPE_SECRET_KEY`                | Workflows                | Use the Stripe platform sandbox secret      |
+| `NANGO_SECRET_KEY`                 | Control plane, Workflows | Use the same Nango environment secret       |
+| `NANGO_WEBHOOK_SECRET`             | Control plane            | Copy the Nango webhook signing secret       |
 | `CLOUDFLARE_EMAIL_API_TOKEN`       | Workflows                | Use the Email Sending token                 |
 
 The merchant agreement credential secret is a JSON array:
@@ -247,49 +248,89 @@ Cloudflare reference:
 
 - [Worker secrets](https://developers.cloudflare.com/workers/configuration/secrets/)
 
-## 9. Prepare a Stripe test merchant
+## 9. Prepare Nango and a Stripe test merchant
 
-The current MVP uses a manually prepared connected account. It does not yet offer
-self-serve Connect onboarding or catalog import.
+Lets Haggle uses a Stripe App installed into the merchant's existing account. Do
+not enable Stripe Connect, create a Standard or Express connected account, or copy
+a platform Stripe secret into Workflows.
 
-- [ ] Create or select a Stripe sandbox for the Lets Haggle platform.
-- [ ] Enable Stripe Connect.
-- [ ] Complete the platform profile required to create connected accounts.
-- [ ] Create a Standard connected test account from the Connected accounts page.
-- [ ] Complete its test onboarding and confirm that charges are enabled.
-- [ ] Configure the connected account's Checkout branding.
-- [ ] Create the test Products under the connected account, not under the platform
-      account.
-- [ ] Record the connected account ID, beginning with `acct_`.
-- [ ] Record each required Product ID, beginning with `prod_`.
-- [ ] Copy the platform sandbox secret key into the Workflows Worker as
-      `STRIPE_SECRET_KEY`.
+Create the Stripe App:
 
-Configure a Stripe-hosted offer in the owner dashboard with:
+- [ ] Create a Stripe App with OAuth API access and public distribution.
+- [ ] Add `https://api.nango.dev/oauth/callback` as its allowed redirect URI.
+- [ ] Add only `account_read`, `product_read`, `plan_read`,
+      `checkout_session_read`, and `checkout_session_write`.
+- [ ] Obtain the sandbox OAuth client ID and secret required by Nango.
+- [ ] Create or select a merchant Stripe sandbox with Checkout branding.
+- [ ] Create at least one fixed one-time Price and one fixed monthly or yearly
+      recurring Price under Products in that merchant account.
 
-- [ ] Checkout owner set to **Lets Haggle creates Stripe Checkout**.
-- [ ] The connected test account ID.
-- [ ] A Product ID from that connected account for every offer item.
-- [ ] An exact HTTPS success URL controlled by the merchant.
-- [ ] An exact HTTPS cancel URL controlled by the merchant.
-- [ ] Positive baseline amounts and negotiation bounds.
+Configure Nango:
 
-The Price ID field is informational in the current Checkout path. Checkout uses
-the Product ID and immutable negotiated inline `price_data`.
+- [ ] Create a `stripe-app-sandbox` integration using the Stripe sandbox OAuth
+      credentials.
+- [ ] While the app is unpublished, create
+      `stripe-app-sandbox-external-live` from Nango's **Stripe App (Sandbox)**
+      provider using the live External Test client ID and matching live secret.
+- [ ] Copy the value immediately after `/oauth/v2/` in Stripe's External Test
+      links. This is the `chnlink_...` App Domain.
+- [ ] Set `NANGO_STRIPE_SANDBOX_APP_DOMAIN` and
+      `NANGO_STRIPE_LIVE_APP_DOMAIN` on the control plane to the corresponding
+      App Domain values.
+- [ ] Set `NANGO_STRIPE_LIVE_INTEGRATION_ID` to
+      `stripe-app-sandbox-external-live`.
+- [ ] Set `NANGO_STRIPE_WEBHOOK_URL` on the control plane to the public owner
+      endpoint, for example
+      `https://app.example.com/api/v1/stripe/nango/webhook`. For local testing,
+      use a public HTTPS tunnel rather than a localhost URL.
+- [ ] After Stripe publishes the app, create or enable `stripe-app`, change
+      `NANGO_STRIPE_LIVE_INTEGRATION_ID` to `stripe-app`, and remove
+      `NANGO_STRIPE_LIVE_APP_DOMAIN`. Existing connections retain their stored
+      provider-config key.
+- [ ] Give the control plane and Workflows API keys with the Nango permissions
+      required for Connect Sessions, connection access, and proxy requests.
+- [ ] Subscribe to Nango authorization lifecycle callbacks.
+- [ ] Copy the Nango environment secret to `NANGO_SECRET_KEY` on the control
+      plane and Workflows.
+- [ ] Copy the webhook signing secret to `NANGO_WEBHOOK_SECRET` on the control
+      plane.
 
-Do not configure a Lets Haggle payment webhook. The merchant configures and owns
-its payment, subscription, refund, dispute, and fulfilment webhooks. Lets Haggle
-records only Checkout preparation and handoff.
+Configure a Stripe-hosted Offer in the owner dashboard:
 
-An offer using `merchant_managed` can skip Stripe setup. The merchant retrieves
-the accepted agreement through the authenticated agreement endpoint and constructs
-its own payment flow.
+- [ ] Open **Home** after creating or selecting the Clerk organisation.
+- [ ] In the required setup dialog, choose **Test data** and press
+      **Connect test Stripe**.
+- [ ] Finish the Stripe App install and confirm the verified account name.
+- [ ] Keep Home open while the initial Product and Price import completes
+      automatically.
+- [ ] Press **Create your first offer** when the
+      Account, Catalog, and First offer rail is ready.
+- [ ] In **Product**, select an imported Product and Price. The active account,
+      Offer name, currency, cadence, and immutable list amount are filled
+      automatically.
+- [ ] Add any other Products. Later Prices are limited to the first selection's
+      currency and cadence.
+- [ ] In **Offer details**, confirm the derived fields and keep **Stripe
+      Checkout** selected.
+- [ ] Add exact HTTPS success and cancel URLs controlled by the merchant.
+- [ ] Set quantity and negotiation bounds, then activate the Offer.
+
+Do not configure a payment webhook for Lets Haggle. The merchant configures its
+own Checkout, payment, subscription, refund, dispute, receipt, and fulfilment
+webhooks. Lets Haggle receives only Nango's signed authorization lifecycle
+callback and records only Checkout preparation or attention.
+
+An offer using `merchant_managed` does not use Stripe at handoff. The current
+owner onboarding still completes the organisation-wide Stripe connection before
+creating Offers so the product has one clear first-run path. The merchant
+retrieves the accepted agreement through the authenticated agreement endpoint and
+constructs its own payment flow.
 
 Stripe references:
 
-- [Manage connected accounts](https://docs.stripe.com/connect/dashboard/managing-individual-accounts)
-- [Standard connected accounts](https://docs.stripe.com/connect/accounts)
-- [Direct-charge Checkout](https://docs.stripe.com/connect/direct-charges)
+- [Nango Stripe App integration](https://nango.dev/docs/integrations/all/stripe-app)
+- [Stripe App OAuth](https://docs.stripe.com/stripe-apps/api-authentication/oauth)
+- [Stripe App permissions](https://docs.stripe.com/stripe-apps/reference/permissions)
 
 ## 10. Deploy in dependency order
 
@@ -349,13 +390,12 @@ npm run deploy --workspace=apps/cloud/web
 
 Do not replace sandbox credentials with live credentials until all of these exist:
 
-- [ ] Explicit Stripe test and live environment separation in offer and session
-      state.
-- [ ] Self-serve or operationally controlled Connect onboarding.
-- [ ] Connected-account status and deauthorization handling.
-- [ ] Catalog import and freshness checks.
+- [x] Explicit Stripe sandbox and live connection separation in Organisation,
+      Offer, and Session state.
+- [x] Self-serve Stripe App OAuth authorization through Nango.
+- [x] Authorization failure, reconnect, and account-mismatch handling.
+- [x] Product and Price import with explicit owner refresh.
 - [ ] Production Clerk domain support in the web content security policy.
 - [ ] A production secret-rotation and merchant-key lifecycle.
 - [ ] A completed Stripe test-mode idempotency exercise.
-- [ ] Legal and commercial confirmation of the direct-charge responsibility
-      model.
+- [ ] Stripe App review and production OAuth credentials.
