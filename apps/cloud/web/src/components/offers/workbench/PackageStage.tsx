@@ -187,17 +187,34 @@ export default function PackageStage({
                     </Field>
                   </>
                 )}
-                <Field label="Baseline quantity">
+                <Field
+                  label="Baseline quantity"
+                  info="Use 0 for an optional add-on. Customers can choose it from the complete product list."
+                >
                   <input
                     type="number"
-                    min="1"
+                    min={item.required ? 1 : 0}
                     max="10000"
                     className="input input-bordered bg-base-200/60 w-full font-mono"
                     value={item.quantity}
                     onChange={(event) => {
-                      const quantity = Math.max(1, Number(event.target.value));
+                      const quantity = Math.max(
+                        item.required ? 1 : 0,
+                        Number(event.target.value) || 0,
+                      );
+                      const fixedIncludedQuantity =
+                        Math.max(1, policy.minimum_quantity) ===
+                        policy.maximum_quantity;
                       updateItem(index, { quantity });
-                      if (policy.minimum_quantity === policy.maximum_quantity)
+                      if (quantity === 0)
+                        updatePolicy(index, {
+                          customer_can_remove: true,
+                          minimum_quantity: 0,
+                          maximum_quantity: fixedIncludedQuantity
+                            ? 1
+                            : Math.max(1, policy.maximum_quantity),
+                        });
+                      else if (fixedIncludedQuantity)
                         updatePolicy(index, {
                           minimum_quantity: quantity,
                           maximum_quantity: quantity,
@@ -205,25 +222,44 @@ export default function PackageStage({
                     }}
                   />
                 </Field>
-                <Field label="Package role">
+                <Field label="Product role">
                   <select
                     className="select select-bordered bg-base-200/60 w-full"
                     value={item.required ? "required" : "optional"}
                     onChange={(event) => {
                       const required = event.target.value === "required";
-                      updateItem(index, { required });
-                      if (required)
+                      if (required) {
+                        const quantity = Math.max(1, item.quantity);
+                        updateItem(index, {
+                          required: true,
+                          quantity,
+                        });
                         updatePolicy(index, {
                           customer_can_remove: false,
                           minimum_quantity: Math.max(
                             1,
                             policy.minimum_quantity,
                           ),
+                          maximum_quantity: Math.max(
+                            quantity,
+                            policy.maximum_quantity,
+                          ),
                         });
+                        return;
+                      }
+                      updateItem(index, {
+                        required: false,
+                      });
+                      updatePolicy(index, {
+                        customer_can_remove: true,
+                        minimum_quantity:
+                          item.quantity === 0 ? 0 : policy.minimum_quantity,
+                        maximum_quantity: Math.max(1, policy.maximum_quantity),
+                      });
                     }}
                   >
-                    <option value="required">Required</option>
-                    <option value="optional">Optional</option>
+                    <option value="required">Required in every proposal</option>
+                    <option value="optional">Optional product</option>
                   </select>
                 </Field>
               </div>

@@ -10,7 +10,7 @@ function money(amount: number, currency: string) {
 
 function turnLabel(row: OwnerHaggleInboxRow) {
   if (row.lifecycle !== "active") return row.lifecycle;
-  return row.turn === "owner" ? "Your turn" : "Customer turn";
+  return row.turn === "owner" ? "Your turn" : "Waiting";
 }
 
 function tone(row: OwnerHaggleInboxRow) {
@@ -57,10 +57,10 @@ export default function HaggleRow({ row }: { row: OwnerHaggleInboxRow }) {
           {money(row.total, row.currency)}
         </p>
         <p className="text-base-content/45 mt-1 text-[10px] tracking-[0.12em] uppercase">
-          {age(row.last_activity_at)}
+          v{row.proposal_version} · {age(row.last_activity_at)}
         </p>
         <p className="text-primary mt-3 text-xs font-semibold">
-          {row.turn === "owner" ? "Review offer" : "Open haggle"} →
+          {row.turn === "owner" ? "Review counteroffer" : "Open haggle"} →
         </p>
       </div>
     </a>

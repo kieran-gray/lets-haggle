@@ -106,10 +106,10 @@ Offers
 ```
 
 Stripe authorization and catalog refresh live in a SearchCrucible-style Settings
-menu at the bottom of the shell. Product and Price selection, origins, terms,
-appearance, and payment handoff stay in the context of an Offer. This keeps the
-primary navigation aligned with the owner's actual work while giving the
-organisation-wide connection a stable maintenance home.
+menu at the bottom of the shell. Product and Price selection, origins, terms, and
+payment handoff stay in the context of an Offer. This keeps the primary navigation
+aligned with the owner's actual work while giving the organisation-wide connection
+a stable maintenance home.
 
 | Route                    | Screen                 | Primary job                                       |
 | ------------------------ | ---------------------- | ------------------------------------------------- |
@@ -366,7 +366,6 @@ PublicOfferView
   negotiable_field_hints
   response_expectation
   public_terms_summary
-  theme_tokens
   bootstrap_grant
   grant_expires_at
 ```
@@ -374,6 +373,9 @@ PublicOfferView
 The Organisation query handler checks the caller's normalized Origin against
 private state before returning this response. Hidden policy, allowed-origin list,
 creator identity, and connected account details are absent.
+
+The MVP widget uses the fixed Lets Haggle visual system. Offer owners do not
+configure widget colors, typography, or shape.
 
 Submission calls the Turnstile gateway and `RequestHaggleSession`. The successful
 response issues the scoped customer token and switches the app from

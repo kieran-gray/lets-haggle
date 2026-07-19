@@ -2,12 +2,13 @@
   "$schema": "../../node_modules/wrangler/config-schema.json",
   "name": "lets-haggle-auth-service-worker",
   "main": "build/worker/shim.mjs",
+  "account_id": "545f21f26da1265ce2f1f9449109a392",
   "compatibility_date": "2026-06-05",
   "compatibility_flags": ["nodejs_compat"],
   "build": {
     "command": "cargo install -q worker-build --version '=0.8.4' && worker-build --release",
   },
-  "workers_dev": true,
+  "workers_dev": false,
   "observability": {
     "logs": { "enabled": true },
     "traces": { "enabled": true },
@@ -15,15 +16,15 @@
   "kv_namespaces": [
     {
       "binding": "LETS_HAGGLE_AUTH_JWKS_CACHE",
-      "id": "REPLACE_WITH_LETS_HAGGLE_AUTH_KV_ID",
+      "id": "f28dcaddbef04917b74160664046101d",
     },
   ],
   "vars": {
     "ENVIRONMENT": "production",
-    "ALLOWED_ORIGINS": "https://app.lets-haggle.invalid",
+    "ALLOWED_ORIGINS": "https://app.lets-haggle.com",
     "AUTH_ISSUERS": {
       "clerk": {
-        "issuer_url": "https://clerk.lets-haggle.invalid/",
+        "issuer_url": "https://clerk.lets-haggle.com/",
         "jwks_path": ".well-known/jwks.json",
         "audience": "",
         "name": "Clerk",
@@ -35,7 +36,7 @@
       "kv_namespaces": [
         {
           "binding": "LETS_HAGGLE_AUTH_JWKS_CACHE",
-          "id": "REPLACE_WITH_LETS_HAGGLE_AUTH_KV_ID",
+          "id": "f28dcaddbef04917b74160664046101d",
         },
       ],
       "vars": {

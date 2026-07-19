@@ -98,14 +98,6 @@ export interface OfferItemPolicy {
   depends_on: string[];
 }
 
-export interface OfferTheme {
-  primary: string;
-  surface: string;
-  text: string;
-  muted: string;
-  border: string;
-}
-
 export interface OfferConfiguration {
   name: string;
   merchant_display_name: string;
@@ -125,7 +117,6 @@ export interface OfferConfiguration {
   terms_version: string;
   terms_url: string;
   response_expectation_hours: number;
-  theme: OfferTheme;
 }
 
 export interface Offer {

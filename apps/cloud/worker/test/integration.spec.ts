@@ -217,13 +217,6 @@ describe("Worker", () => {
       terms_version: "terms_1",
       terms_url: "https://example.com/terms",
       response_expectation_hours: 24,
-      theme: {
-        primary: "#315b78",
-        surface: "#fffaf0",
-        text: "#262421",
-        muted: "#77716a",
-        border: "#d8d0c4",
-      },
     };
 
     const command = (type: string, payload: Record<string, unknown>) =>
@@ -539,8 +532,7 @@ describe("Worker", () => {
                 sync_id: syncId,
                 products: [
                   {
-                    catalog_product_id:
-                      "00000000-0000-0000-0000-000000000000",
+                    catalog_product_id: "00000000-0000-0000-0000-000000000000",
                     stripe_product_id: "prod_test",
                     name: "Platform",
                     description: "One customer-visible package",
@@ -549,10 +541,8 @@ describe("Worker", () => {
                 ],
                 prices: [
                   {
-                    catalog_price_id:
-                      "00000000-0000-0000-0000-000000000000",
-                    catalog_product_id:
-                      "00000000-0000-0000-0000-000000000000",
+                    catalog_price_id: "00000000-0000-0000-0000-000000000000",
+                    catalog_product_id: "00000000-0000-0000-0000-000000000000",
                     stripe_price_id: "price_test",
                     stripe_product_id: "prod_test",
                     active: true,
@@ -643,13 +633,6 @@ describe("Worker", () => {
       terms_version: "terms_1",
       terms_url: "https://example.com/terms",
       response_expectation_hours: 24,
-      theme: {
-        primary: "#315b78",
-        surface: "#fffaf0",
-        text: "#262421",
-        muted: "#77716a",
-        border: "#d8d0c4",
-      },
     };
     const sessionId = "hgl_live.AAAAAAAAAAAAAAAAAAAAAA";
     const participantId = "cus_test";
@@ -744,26 +727,25 @@ describe("Worker", () => {
       };
       let stripe: StripeWorkbench | undefined;
       for (let attempt = 0; attempt < 20; attempt += 1) {
-        const workbench = await SELF.fetch(
-          "http://example.com/api/v1/query",
-          {
-            method: "POST",
-            headers: ownerHeaders,
-            body: JSON.stringify({
-              type: "Offer",
+        const workbench = await SELF.fetch("http://example.com/api/v1/query", {
+          method: "POST",
+          headers: ownerHeaders,
+          body: JSON.stringify({
+            type: "Offer",
+            payload: {
+              type: "GetOfferWorkbench",
               payload: {
-                type: "GetOfferWorkbench",
-                payload: {
-                  organisation_id: "org_test",
-                  offer_id: null,
-                },
+                organisation_id: "org_test",
+                offer_id: null,
               },
-            }),
-          },
-        );
+            },
+          }),
+        });
         expect(workbench.status).toBe(200);
         const candidate = (await workbench.json()) as StripeWorkbench;
-        if (candidate.stripe_catalogs.some((catalog) => catalog.prices.length)) {
+        if (
+          candidate.stripe_catalogs.some((catalog) => catalog.prices.length)
+        ) {
           stripe = candidate;
           break;
         }

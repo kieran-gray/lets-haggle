@@ -176,7 +176,7 @@ pauses are visible across requests before the alarm-driven projection catches up
   `offer_id` contains the non-secret organisation route and a random 128-bit token.
 - The Organisation Durable Object owns the event-sourced offer aggregate. Commands
   enforce creator ownership, optimistic configuration versions, lifecycle rules,
-  checked money arithmetic, item policy bounds, origins, terms, and theme limits.
+  checked money arithmetic, item policy bounds, origins, and terms.
 - Alarm projection writes an offer read model to D1. Dashboard list and detail
   queries are creator-scoped, participate in the existing realtime subscription
   protocol, and never depend on public identifiers for authorization.

@@ -11,9 +11,16 @@ export default function OfferFilters({
   filter: OfferFilter;
   onChange: (filter: OfferFilter) => void;
 }) {
+  const statuses = (["all", "active", "draft", "paused"] as const).filter(
+    (status) =>
+      status === "all" ||
+      status === filter ||
+      offers.some((offer) => offer.lifecycle === status),
+  );
+
   return (
     <div className="flex flex-wrap gap-1" aria-label="Filter offers">
-      {(["all", "active", "draft", "paused"] as const).map((status) => {
+      {statuses.map((status) => {
         const count =
           status === "all"
             ? offers.length

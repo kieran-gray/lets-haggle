@@ -2,6 +2,7 @@
   "$schema": "../../../node_modules/wrangler/config-schema.json",
   "name": "lets-haggle-widget",
   "main": "src/worker.ts",
+  "account_id": "545f21f26da1265ce2f1f9449109a392",
   "compatibility_date": "2026-06-05",
   "workers_dev": false,
   "route": {
@@ -17,6 +18,14 @@
       "/resume/*",
     ],
   },
+  "secrets": {
+    "required": [
+      "CLOUDFLARE_TURNSTILE_SECRET_KEY",
+      "HAGGLE_CONTACT_ENCRYPTION_SECRET",
+      "HAGGLE_GATEWAY_SECRET",
+      "HAGGLE_TOKEN_SECRET",
+    ],
+  },
   "vars": {
     "CLOUDFLARE_SITEVERIFY_URL": "https://challenges.cloudflare.com/turnstile/v0/siteverify",
     "CLOUDFLARE_TURNSTILE_SITE_KEY": "0x4AAAAAAD3Vpayl6Y8wBgUh",
@@ -24,7 +33,7 @@
   "kv_namespaces": [
     {
       "binding": "WIDGET_KV",
-      "id": "REPLACE_WITH_LETS_HAGGLE_WIDGET_KV_ID",
+      "id": "6cd5469544af4a6aa581a1132a0711a9",
     },
   ],
   "services": [

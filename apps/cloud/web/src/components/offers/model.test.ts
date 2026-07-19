@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { StripeCatalogPrice, StripeCatalogProduct } from "@/lib/api";
 import {
+  baselineTotal,
   configurationWithStripePrice,
   isEligibleStripePrice,
   newOfferConfiguration,
@@ -96,5 +97,16 @@ describe("offer configuration", () => {
     ).toBe(false);
     expect(isEligibleStripePrice(price({ unit_amount: null }))).toBe(false);
     expect(isEligibleStripePrice(price({ active: false }))).toBe(false);
+  });
+
+  it("models an add-on as an optional product with baseline quantity zero", () => {
+    const configuration = newOfferConfiguration("North Street Studio");
+    configuration.catalog_snapshot[0].required = false;
+    configuration.catalog_snapshot[0].quantity = 0;
+    configuration.policy[0].customer_can_remove = true;
+    configuration.policy[0].minimum_quantity = 0;
+    configuration.policy[0].maximum_quantity = 1;
+
+    expect(baselineTotal(configuration)).toBe(0);
   });
 });

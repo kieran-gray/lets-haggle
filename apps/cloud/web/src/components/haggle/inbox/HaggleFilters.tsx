@@ -18,9 +18,13 @@ export default function HaggleFilters({
   filter: InboxFilter;
   onChange: (filter: InboxFilter) => void;
 }) {
+  const visibleFilters = filters.filter(
+    ([value]) => value === filter || rows.some((row) => inFilter(row, value)),
+  );
+
   return (
     <div className="flex flex-wrap gap-1" aria-label="Filter haggles">
-      {filters.map(([value, label]) => {
+      {visibleFilters.map(([value, label]) => {
         const count = rows.filter((row) => inFilter(row, value)).length;
         return (
           <button

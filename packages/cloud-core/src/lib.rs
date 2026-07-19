@@ -41,8 +41,8 @@ pub use routing::DoTarget;
 
 pub use value_objects::offer::{
     BillingInterval, BillingMode, OfferCatalogItemSnapshot, OfferCheckoutConfiguration,
-    OfferCheckoutMode, OfferConfiguration, OfferItemPolicy, OfferLifecycle, OfferTheme,
-    PublicOfferItem, PublicOfferView,
+    OfferCheckoutMode, OfferConfiguration, OfferItemPolicy, OfferLifecycle, PublicOfferItem,
+    PublicOfferView,
 };
 
 pub use value_objects::stripe_catalog::{

@@ -51,24 +51,17 @@ const offer = {
       name: "Priority turnaround",
       description: "Two-business-day delivery on selected projects",
       unit_amount: 200000,
-      quantity: 1,
+      quantity: 0,
       required: false,
       customer_can_remove: true,
       customer_can_change_quantity: false,
       customer_can_suggest_unit_amount: true,
     },
   ],
-  baseline_total: 1200000,
+  baseline_total: 1000000,
   terms_version: "2026-07",
   terms_url: "/demo-terms",
   response_expectation_hours: 4,
-  theme: {
-    primary: "#315f73",
-    surface: "#fbf8f1",
-    text: "#24231f",
-    muted: "rgba(36,35,31,.6)",
-    border: "#d9d0c1",
-  },
 };
 
 const sessions = new Map();
@@ -137,7 +130,7 @@ function openSession(email, notificationStatus) {
     "owner",
     offer.items.map((item) => ({
       item_id: item.item_id,
-      included: true,
+      included: item.quantity > 0,
       quantity: item.quantity,
       unit_amount: item.unit_amount,
     })),
@@ -264,8 +257,7 @@ const server = createServer(async (request, response) => {
     json(response, 200, {
       offer,
       grant: recovery ? "demo.notification-delay" : "demo.bootstrap.grant",
-      theme: { ...offer.theme, scheme: "light" },
-      turnstile: { sitekey: "demo-site-key" },
+      turnstile: { sitekey: "local-demo-site-key" },
       realtime: false,
     });
     return;

@@ -221,6 +221,20 @@ export default function OfferWorkbench({
     if (!policy || policy.customer_can_remove) return total;
     return total + policy.minimum_unit_amount * policy.minimum_quantity;
   }, 0);
+  const customerCeiling = configuration.catalog_snapshot.reduce(
+    (total, item) => {
+      const policy = configuration.policy.find(
+        (candidate) => candidate.item_id === item.item_id,
+      );
+      return (
+        total +
+        (policy
+          ? policy.maximum_unit_amount * policy.maximum_quantity
+          : item.unit_amount * item.quantity)
+      );
+    },
+    0,
+  );
   const flexibleItems = configuration.policy.filter(
     (policy) =>
       policy.customer_can_remove ||
@@ -475,6 +489,7 @@ export default function OfferWorkbench({
                 configuration={configuration}
                 ownerTotal={ownerTotal}
                 customerFloor={customerFloor}
+                customerCeiling={customerCeiling}
                 flexibleItems={flexibleItems}
                 readyBlockers={readyBlockers}
                 offerExists={Boolean(offer)}

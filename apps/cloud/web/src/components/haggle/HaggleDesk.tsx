@@ -5,37 +5,21 @@ import { haggleClientCommand } from "@/lib/api/client";
 import { haggleQueries } from "@/lib/query/queries";
 import { toast } from "@/lib/toast/store";
 import ProposalTray from "./desk/ProposalTray";
+import {
+  draftDiffersFromProposal,
+  draftFor,
+  type HaggleDraft,
+} from "./desk/draft";
 import { formatHaggleMoney } from "./desk/money";
-
-type Draft = Array<{
-  item_id: string;
-  name: string;
-  included: boolean;
-  quantity: number;
-  unit_amount: number;
-  required: boolean;
-}>;
-
-function draftFor(session: OwnerHaggle): Draft {
-  const current = new Map(
-    session.current_proposal.items.map((item) => [item.item_id, item]),
-  );
-  return session.offer_items.map((item) => ({
-    item_id: item.item_id,
-    name: item.name,
-    included: current.has(item.item_id),
-    quantity: current.get(item.item_id)?.quantity ?? item.quantity,
-    unit_amount: current.get(item.item_id)?.unit_amount ?? item.unit_amount,
-    required: item.required,
-  }));
-}
 
 export default function HaggleDesk({
   org,
   sessionId,
+  demoMode = false,
 }: {
   org: ActiveOrg;
   sessionId: string;
+  demoMode?: boolean;
 }) {
   const options = useMemo(
     () => haggleQueries.detail(org, sessionId),
@@ -43,12 +27,18 @@ export default function HaggleDesk({
   );
   const query = useQuery(options);
   const queryClient = useQueryClient();
-  const [draft, setDraft] = useState<Draft>([]);
+  const [draft, setDraft] = useState<HaggleDraft>([]);
+  const [draftProposalVersion, setDraftProposalVersion] = useState<
+    number | null
+  >(null);
   const [working, setWorking] = useState(false);
   const session = query.data;
 
   useEffect(() => {
-    if (session) setDraft(draftFor(session));
+    if (session) {
+      setDraft(draftFor(session));
+      setDraftProposalVersion(session.current_proposal.proposal_version);
+    }
   }, [session]);
 
   useEffect(() => {
@@ -102,6 +92,23 @@ export default function HaggleDesk({
             .find((proposal) => proposal.proposer === "customer")
         : undefined,
     [session],
+  );
+  const draftTotal = useMemo(
+    () =>
+      draft.reduce(
+        (total, item) =>
+          total + (item.included ? item.quantity * item.unit_amount : 0),
+        0,
+      ),
+    [draft],
+  );
+  const draftChanged = useMemo(
+    () =>
+      session &&
+      draftProposalVersion === session.current_proposal.proposal_version
+        ? draftDiffersFromProposal(draft, session.current_proposal)
+        : false,
+    [draft, draftProposalVersion, session],
   );
 
   const run = async (
@@ -187,7 +194,7 @@ export default function HaggleDesk({
             accent="warning"
           />
         </div>
-        <div className="border-base-300 bg-base-100 sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-3 border-t px-5 py-4 md:static">
+        <div className="border-base-300 bg-base-100 flex flex-wrap items-center justify-between gap-3 border-t px-5 py-4">
           <div>
             <p className="text-xs font-semibold">
               {session.lifecycle === "active"
@@ -201,44 +208,12 @@ export default function HaggleDesk({
               verified
             </p>
           </div>
-          <div className="flex flex-wrap gap-2">
-            {session.allowed_actions.decline && (
-              <button
-                type="button"
-                className="btn btn-ghost btn-sm text-error"
-                disabled={working}
-                onClick={() =>
-                  void run("DeclineHaggleSession", {}, "Haggle closed")
-                }
-              >
-                Decline
-              </button>
+          <p className="font-mono text-sm font-semibold tabular-nums">
+            {formatHaggleMoney(
+              session.current_proposal.total,
+              session.current_proposal.currency,
             )}
-            {session.allowed_actions.accept_proposal && (
-              <button
-                type="button"
-                className="btn btn-primary btn-sm"
-                disabled={working}
-                onClick={() =>
-                  void run(
-                    "AcceptProposal",
-                    {
-                      proposal_version:
-                        session.current_proposal.proposal_version,
-                      terms_hash: session.current_proposal.terms_hash,
-                    },
-                    "Exact proposal accepted",
-                  )
-                }
-              >
-                Accept offer ·{" "}
-                {formatHaggleMoney(
-                  session.current_proposal.total,
-                  session.current_proposal.currency,
-                )}
-              </button>
-            )}
-          </div>
+          </p>
         </div>
       </section>
 
@@ -307,10 +282,10 @@ export default function HaggleDesk({
         <section className="border-base-300 bg-base-100 border p-5">
           <div className="mb-4">
             <p className="text-primary text-[10px] font-semibold tracking-[0.14em] uppercase">
-              Complete counteroffer
+              Your counteroffer
             </p>
             <h2 className="mt-2 text-sm font-semibold">
-              Replace the current proposal with one exact package
+              Send one complete package you are ready to accept
             </h2>
           </div>
           <div className="border-base-300 border-y">
@@ -329,7 +304,13 @@ export default function HaggleDesk({
                     setDraft((current) =>
                       current.map((candidate, candidateIndex) =>
                         candidateIndex === index
-                          ? { ...candidate, included: event.target.checked }
+                          ? {
+                              ...candidate,
+                              included: event.target.checked,
+                              quantity: event.target.checked
+                                ? Math.max(1, candidate.quantity)
+                                : candidate.quantity,
+                            }
                           : candidate,
                       ),
                     )
@@ -341,13 +322,16 @@ export default function HaggleDesk({
                     {item.required ? "Required" : "Optional"}
                   </p>
                 </div>
-                <label className="text-[10px] tracking-[0.1em] uppercase opacity-55">
-                  Quantity
+                <label>
+                  <span className="text-base-content/55 block text-[10px] tracking-[0.1em] uppercase">
+                    Quantity
+                  </span>
                   <input
                     type="number"
                     min="1"
-                    className="input input-bordered input-sm mt-1 w-full font-mono"
+                    className="input input-bordered input-sm bg-base-200/60 mt-1 w-full font-mono disabled:cursor-not-allowed disabled:opacity-45"
                     value={item.quantity}
+                    disabled={!item.included}
                     onChange={(event) =>
                       setDraft((current) =>
                         current.map((candidate, candidateIndex) =>
@@ -365,14 +349,17 @@ export default function HaggleDesk({
                     }
                   />
                 </label>
-                <label className="text-[10px] tracking-[0.1em] uppercase opacity-55">
-                  Unit amount
+                <label>
+                  <span className="text-base-content/55 block text-[10px] tracking-[0.1em] uppercase">
+                    Unit price
+                  </span>
                   <input
                     type="number"
                     min="0"
                     step="0.01"
-                    className="input input-bordered input-sm mt-1 w-full font-mono"
+                    className="input input-bordered input-sm bg-base-200/60 mt-1 w-full font-mono disabled:cursor-not-allowed disabled:opacity-45"
                     value={(item.unit_amount / 100).toFixed(2)}
+                    disabled={!item.included}
                     onChange={(event) =>
                       setDraft((current) =>
                         current.map((candidate, candidateIndex) =>
@@ -395,40 +382,108 @@ export default function HaggleDesk({
               </div>
             ))}
           </div>
-          <div className="mt-4 flex justify-end">
+          <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <p className="text-base-content/45 text-[10px] tracking-[0.12em] uppercase">
+                Complete offer
+              </p>
+              <p className="mt-1 font-mono text-2xl font-semibold tracking-tight tabular-nums">
+                {formatHaggleMoney(
+                  draftTotal,
+                  session.current_proposal.currency,
+                )}
+              </p>
+            </div>
+            <div className="flex flex-col-reverse gap-2 sm:flex-row">
+              {session.allowed_actions.accept_proposal && (
+                <button
+                  type="button"
+                  className={`btn btn-sm ${
+                    draftChanged ? "btn-ghost" : "btn-primary min-w-56"
+                  }`}
+                  disabled={working}
+                  onClick={() =>
+                    void run(
+                      "AcceptProposal",
+                      {
+                        proposal_version:
+                          session.current_proposal.proposal_version,
+                        terms_hash: session.current_proposal.terms_hash,
+                      },
+                      "Exact proposal accepted",
+                    )
+                  }
+                >
+                  Accept customer offer
+                </button>
+              )}
+              {draftChanged && (
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm min-w-56"
+                  disabled={working}
+                  onClick={() =>
+                    void run(
+                      "MakeCounterProposal",
+                      {
+                        based_on_proposal_version:
+                          session.current_proposal.proposal_version,
+                        proposal: {
+                          items: draft.map((item) => ({
+                            item_id: item.item_id,
+                            included: item.included,
+                            quantity: item.quantity,
+                            unit_amount: item.unit_amount,
+                          })),
+                          note: null,
+                        },
+                      },
+                      "Counteroffer sent",
+                    )
+                  }
+                >
+                  Offer{" "}
+                  {formatHaggleMoney(
+                    draftTotal,
+                    session.current_proposal.currency,
+                  )}
+                </button>
+              )}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {session.allowed_actions.accept_proposal &&
+        !session.allowed_actions.make_counterproposal && (
+          <div className="flex justify-end">
             <button
               type="button"
               className="btn btn-primary btn-sm min-w-52"
               disabled={working}
               onClick={() =>
                 void run(
-                  "MakeCounterProposal",
+                  "AcceptProposal",
                   {
-                    based_on_proposal_version:
-                      session.current_proposal.proposal_version,
-                    proposal: {
-                      items: draft.map((item) => ({
-                        item_id: item.item_id,
-                        included: item.included,
-                        quantity: item.quantity,
-                        unit_amount: item.unit_amount,
-                      })),
-                      note: null,
-                    },
+                    proposal_version: session.current_proposal.proposal_version,
+                    terms_hash: session.current_proposal.terms_hash,
                   },
-                  "Counteroffer sent",
+                  "Exact proposal accepted",
                 )
               }
             >
-              Send complete counteroffer
+              Accept offer ·{" "}
+              {formatHaggleMoney(
+                session.current_proposal.total,
+                session.current_proposal.currency,
+              )}
             </button>
           </div>
-        </section>
-      )}
+        )}
 
       <details className="border-base-300 bg-base-100 border">
         <summary className="cursor-pointer px-5 py-4 text-xs font-semibold">
-          Previous offers · {session.proposal_ledger.length} version
+          Proposal history · {session.proposal_ledger.length} version
           {session.proposal_ledger.length === 1 ? "" : "s"}
         </summary>
         <ol className="border-base-300 border-t px-5">
@@ -447,6 +502,36 @@ export default function HaggleDesk({
           ))}
         </ol>
       </details>
+
+      {session.allowed_actions.decline && (
+        <details className="text-base-content/50 text-xs">
+          <summary className="cursor-pointer py-2">Close this haggle</summary>
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm text-error mt-2"
+            disabled={working}
+            onClick={() =>
+              void run("DeclineHaggleSession", {}, "Haggle closed")
+            }
+          >
+            Decline and close
+          </button>
+        </details>
+      )}
+
+      {demoMode &&
+        session.allowed_actions.make_counterproposal &&
+        session.current_proposal.proposer === "customer" && (
+          <aside className="border-warning/55 bg-base-content text-base-100 pointer-events-none fixed right-5 bottom-5 z-50 w-[min(24rem,calc(100vw-2.5rem))] border p-4 shadow-xl">
+            <p className="text-warning text-[10px] font-semibold tracking-[0.14em] uppercase">
+              Demo guide · Step 3 of 4
+            </p>
+            <p className="mt-2 text-xs leading-5">
+              Set the retainer to £6,200 and post-production to £3,400, then
+              offer £9,600.
+            </p>
+          </aside>
+        )}
     </div>
   );
 }

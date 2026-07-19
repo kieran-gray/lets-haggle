@@ -1,5 +1,4 @@
 import {
-  applyTheme,
   fetchConfig,
   ROOT_VARS,
   type Corner,
@@ -116,7 +115,6 @@ function boot(opts: InitOptions): WidgetHandle | undefined {
     if (!configPromise) {
       configPromise = fetchConfig(endpoint, resolvedOfferId).then((loaded) => {
         config = loaded;
-        applyTheme(container, loaded.theme);
         launcher?.setAttribute("aria-label", "Open Lets Haggle offer");
         return loaded;
       });
@@ -191,11 +189,7 @@ window.LetsHaggle = {
 
 const embedDataset = scriptEl?.dataset;
 const embedKey = embedDataset?.lhOffer;
-if (
-  embedDataset &&
-  embedKey &&
-  embedDataset.lhAuto !== "false"
-) {
+if (embedDataset && embedKey && embedDataset.lhAuto !== "false") {
   init({
     offerId: embedKey,
     endpoint: embedDataset.lhEndpoint,

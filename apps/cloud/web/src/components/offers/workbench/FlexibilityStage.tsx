@@ -28,7 +28,7 @@ export default function FlexibilityStage({
         {configuration.catalog_snapshot.map((item, index) => {
           const policy = configuration.policy[index];
           const quantityFlexible =
-            policy.minimum_quantity !== policy.maximum_quantity;
+            Math.max(1, policy.minimum_quantity) !== policy.maximum_quantity;
           return (
             <section key={item.item_id} className="border-base-300 border">
               <div className="border-base-300 flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
@@ -37,7 +37,12 @@ export default function FlexibilityStage({
                     {item.name || `Item ${index + 1}`}
                   </h3>
                   <p className="text-base-content/45 mt-1 text-xs">
-                    {item.required ? "Required" : "Optional"} ·{" "}
+                    {item.required
+                      ? "Required"
+                      : item.quantity === 0
+                        ? "Optional add-on"
+                        : "Optional"}{" "}
+                    ·{" "}
                     {formatOfferMoney(item.unit_amount, configuration.currency)}{" "}
                     each
                   </p>
@@ -48,18 +53,16 @@ export default function FlexibilityStage({
               </div>
               <div className="space-y-4 p-4">
                 <label className="flex min-h-11 items-center justify-between gap-4 text-sm">
-                  <span>Remove this item</span>
+                  <span>Customer can include or remove</span>
                   <input
                     type="checkbox"
                     className="toggle toggle-sm toggle-primary"
-                    disabled={item.required}
+                    disabled={item.required || item.quantity === 0}
                     checked={policy.customer_can_remove}
                     onChange={(event) =>
                       updatePolicy(index, {
                         customer_can_remove: event.target.checked,
-                        minimum_quantity: event.target.checked
-                          ? 0
-                          : Math.max(1, policy.minimum_quantity),
+                        minimum_quantity: policy.minimum_quantity,
                       })
                     }
                   />
@@ -75,21 +78,16 @@ export default function FlexibilityStage({
                         index,
                         event.target.checked
                           ? {
-                              minimum_quantity: item.required
-                                ? 1
-                                : policy.customer_can_remove
-                                  ? 0
-                                  : 1,
+                              minimum_quantity: item.quantity === 0 ? 0 : 1,
                               maximum_quantity: Math.max(
-                                item.quantity + 1,
-                                item.quantity * 3,
+                                Math.max(1, item.quantity) + 1,
+                                Math.max(1, item.quantity) * 3,
                               ),
                             }
                           : {
-                              minimum_quantity: policy.customer_can_remove
-                                ? 0
-                                : item.quantity,
-                              maximum_quantity: item.quantity,
+                              minimum_quantity:
+                                item.quantity === 0 ? 0 : item.quantity,
+                              maximum_quantity: Math.max(1, item.quantity),
                             },
                       )
                     }

@@ -6,14 +6,6 @@ import type {
   StripeCatalogProduct,
 } from "@/lib/api";
 
-const defaultTheme = {
-  primary: "#315b78",
-  surface: "#fffaf0",
-  text: "#262421",
-  muted: "#77716a",
-  border: "#d8d0c4",
-};
-
 export function newItem(): {
   item: OfferCatalogItemSnapshot;
   policy: OfferItemPolicy;
@@ -68,7 +60,6 @@ export function newOfferConfiguration(
     terms_version: "",
     terms_url: "",
     response_expectation_hours: 24,
-    theme: defaultTheme,
   };
 }
 
@@ -192,6 +183,10 @@ export function offerBlockers(configuration: OfferConfiguration): string[] {
     );
     if (!item.name.trim()) blockers.push(`Name item ${index + 1}`);
     if (!policy) blockers.push(`Set rules for item ${index + 1}`);
+    if (item.required && item.quantity === 0)
+      blockers.push(`Give required item ${index + 1} a baseline quantity`);
+    if (item.quantity === 0 && policy && !policy.customer_can_remove)
+      blockers.push(`Keep add-on ${index + 1} optional`);
     if (
       policy &&
       (policy.minimum_unit_amount > item.unit_amount ||
@@ -208,6 +203,8 @@ export function offerBlockers(configuration: OfferConfiguration): string[] {
       blockers.push(
         `Keep item ${index + 1}'s baseline inside its quantity bounds`,
       );
+    if (policy && policy.maximum_quantity < 1)
+      blockers.push(`Allow at least one unit of item ${index + 1}`);
   });
   if (!configuration.terms_version.trim()) blockers.push("Add a terms version");
   if (!configuration.terms_url.trim().startsWith("https://"))

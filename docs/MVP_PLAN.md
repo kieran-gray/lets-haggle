@@ -185,7 +185,7 @@ The hackathon keeps:
 - Rust CQRS and event-sourcing layout
 - Durable Object schema, alarms, projectors, process manager, and effect ledger
 - hibernatable WebSocket protocol
-- widget loader, build, theming, exact origin checks, and Turnstile
+- widget loader, build, exact origin checks, and Turnstile
 - Stripe client foundation and webhook signature verifier
 - tested feedback, security header, and error-state components
 
@@ -293,7 +293,7 @@ judge path.
 - Add an `offer` aggregate, command processor, projector, and read model inside the
   copied Organisation DO.
 - Add `CreateOffer`, `UpdateOffer`, `ActivateOffer`, `PauseOffer`, and `GetOffer`.
-- Store owner, allowed origins, catalog snapshot, policy, theme, and config version
+- Store owner, allowed origins, catalog snapshot, policy, and config version
   in the Organisation DO's offer aggregate.
 - Make `offer_id` encode the non-secret organisation route and random offer token,
   then remove every Offer KV or registry assumption.
@@ -307,7 +307,7 @@ read from another request.
 
 - Copy the Workspace DO runtime into a narrow haggle-session slice before
   simplifying it.
-- Reuse the widget loader, build, theming, origin parser, CORS behavior, Turnstile
+- Reuse the widget loader, build, origin parser, CORS behavior, Turnstile
   client, Siteverify code, and tests.
 - Replace the Ask query with `RequestHaggleSession`.
 - Add email-link delivery through the stripped Workflows Worker.

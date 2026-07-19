@@ -189,6 +189,7 @@ impl Aggregate for HaggleSession {
                     .public_offer
                     .items
                     .iter()
+                    .filter(|item| item.quantity > 0)
                     .map(|item| ProposalItem {
                         item_id: item.item_id.clone(),
                         name: item.name.clone(),
@@ -435,7 +436,7 @@ impl Aggregate for HaggleSession {
                 notification_kind,
                 accepted,
                 reason_code,
-                occurred_at,
+                occurred_at: _,
             } => {
                 let mut session = state.cloned().ok_or(HaggleSessionError::NotFound)?;
                 session.ensure_identity(aggregate_id)?;
@@ -456,8 +457,6 @@ impl Aggregate for HaggleSession {
                         ));
                     }
                 }
-                session.session_version += 1;
-                session.last_activity_at = occurred_at;
                 session.record_command(command_id);
                 Ok(vec![session.event(
                     HaggleSessionEventKind::NotificationDeliveryRecorded {
@@ -639,12 +638,15 @@ fn validate_proposal(
             }
             continue;
         }
-        if input.quantity < policy.minimum_quantity || input.quantity > policy.maximum_quantity {
+        if input.quantity == 0
+            || input.quantity < policy.minimum_quantity
+            || input.quantity > policy.maximum_quantity
+        {
             return invalid("A proposal quantity is outside the allowed range");
         }
         if actor == ParticipantRole::Customer
-            && input.quantity != catalog_item.quantity
-            && policy.minimum_quantity == policy.maximum_quantity
+            && input.quantity != catalog_item.quantity.max(1)
+            && policy.minimum_quantity.max(1) == policy.maximum_quantity
         {
             return invalid("A proposal quantity cannot be changed");
         }

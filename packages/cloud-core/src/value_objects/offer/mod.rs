@@ -66,15 +66,6 @@ pub struct OfferItemPolicy {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct OfferTheme {
-    pub primary: String,
-    pub surface: String,
-    pub text: String,
-    pub muted: String,
-    pub border: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct OfferConfiguration {
     pub name: String,
     pub merchant_display_name: String,
@@ -88,7 +79,6 @@ pub struct OfferConfiguration {
     pub terms_version: String,
     pub terms_url: String,
     pub response_expectation_hours: u16,
-    pub theme: OfferTheme,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -119,5 +109,4 @@ pub struct PublicOfferView {
     pub terms_version: String,
     pub terms_url: String,
     pub response_expectation_hours: u16,
-    pub theme: OfferTheme,
 }

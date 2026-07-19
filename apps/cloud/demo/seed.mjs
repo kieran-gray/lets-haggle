@@ -14,34 +14,58 @@ const customerHeaders = {
   Origin: merchant,
 };
 
-const programmeDefinitions = [
+export const programmeDefinitions = [
   {
     name: "Focused project sprint",
     description:
-      "A senior team for two focused weeks, from a clear brief to presentation-ready delivery.",
-    short_description: "Two weeks · one complete delivery",
+      "A senior team for two focused weeks, with optional workshop and testing support when the brief needs it.",
+    short_description: "Two weeks · workshop and testing add-ons",
     cadence: "One time",
     selections: [
       {
         product: "Project sprint",
         amount: 480_000,
-        minimum: 410_000,
+        quantity: 1,
         required: true,
+      },
+      {
+        product: "Stakeholder workshop",
+        amount: 120_000,
+        quantity: 0,
+        required: false,
+      },
+      {
+        product: "Prototype testing",
+        amount: 160_000,
+        quantity: 0,
+        required: false,
       },
     ],
   },
   {
     name: "Campaign launch system",
     description:
-      "A launch idea, visual language, and channel-ready toolkit built as one reusable system.",
-    short_description: "Campaign idea · launch toolkit",
+      "A launch idea, visual language, and channel-ready toolkit, with optional film and social rollout support.",
+    short_description: "Campaign idea · film and social add-ons",
     cadence: "One time",
     selections: [
       {
         product: "Campaign system",
         amount: 840_000,
-        minimum: 720_000,
+        quantity: 1,
         required: true,
+      },
+      {
+        product: "Launch film",
+        amount: 280_000,
+        quantity: 0,
+        required: false,
+      },
+      {
+        product: "Social rollout kit",
+        amount: 180_000,
+        quantity: 0,
+        required: false,
       },
     ],
   },
@@ -55,19 +79,19 @@ const programmeDefinitions = [
       {
         product: "Creative studio retainer",
         amount: 650_000,
-        minimum: 550_000,
+        quantity: 1,
         required: true,
       },
       {
         product: "Post-production allowance",
         amount: 350_000,
-        minimum: 300_000,
+        quantity: 1,
         required: true,
       },
       {
         product: "Priority turnaround",
         amount: 200_000,
-        minimum: 150_000,
+        quantity: 0,
         required: false,
       },
     ],
@@ -144,7 +168,7 @@ function catalogSelection(catalog, definition) {
   return { product, price };
 }
 
-function offerConfiguration(definition, connection, catalog) {
+export function offerConfiguration(definition, connection, catalog) {
   const items = definition.selections.map((selection, index) => {
     const resolved = catalogSelection(catalog, selection);
     const itemId = `item_${index + 1}_${selection.product
@@ -160,18 +184,18 @@ function offerConfiguration(definition, connection, catalog) {
         name: resolved.product.name,
         description: resolved.product.description,
         unit_amount: selection.amount,
-        quantity: 1,
+        quantity: selection.quantity,
         required: selection.required,
       },
       policy: {
         item_id: itemId,
         customer_can_remove: !selection.required,
-        minimum_quantity: 1,
-        maximum_quantity: 1,
+        minimum_quantity: selection.required ? selection.quantity : 0,
+        maximum_quantity: Math.max(1, selection.quantity),
         customer_can_suggest_unit_amount: true,
-        minimum_unit_amount: selection.minimum,
-        maximum_unit_amount: selection.amount,
-        unit_amount_increment: 5_000,
+        minimum_unit_amount: Math.round(selection.amount * 0.8),
+        maximum_unit_amount: Math.round(selection.amount * 1.2),
+        unit_amount_increment: 1_000,
         depends_on: [],
       },
     };
@@ -195,13 +219,6 @@ function offerConfiguration(definition, connection, catalog) {
     terms_version: "Northline demo · 2026-07",
     terms_url: `${merchant}/terms`,
     response_expectation_hours: 4,
-    theme: {
-      primary: "#173d32",
-      surface: "#fffdf8",
-      text: "#17221e",
-      muted: "#6d756f",
-      border: "#d7d3ca",
-    },
   };
 }
 
@@ -234,10 +251,11 @@ async function connectStripe() {
     (workbench) =>
       workbench.stripe_connections?.some(
         (connection) =>
-          connection.state === "active" && connection.catalog?.state === "ready",
+          connection.state === "active" &&
+          connection.catalog?.state === "ready",
       ) &&
       workbench.stripe_catalogs?.some(
-        (catalog) => catalog.state === "ready" && catalog.prices.length >= 7,
+        (catalog) => catalog.state === "ready" && catalog.prices.length >= 11,
       ),
   );
 }
@@ -391,7 +409,7 @@ async function seedCustomerStories(offers) {
   );
 }
 
-function merchantOffers(offers) {
+export function merchantOffers(offers) {
   return offers.map(({ definition, offer_id, configuration }) => ({
     offer_id,
     name: definition.name,
@@ -406,6 +424,8 @@ function merchantOffers(offers) {
       name: item.name,
       description: item.description,
       unit_amount: item.unit_amount,
+      quantity: item.quantity,
+      required: item.required,
     })),
   }));
 }
@@ -462,8 +482,11 @@ if (process.argv[1] === new URL(import.meta.url).pathname) {
       console.log(`
 Ready for the judges.
 
-  Customer store   http://localhost:8790
-  Owner desk       http://localhost:4321
+  A full haggle uses two tabs. Open both and keep both open:
+
+  1 · Customer store   http://localhost:8790
+  2 · Owner desk       http://localhost:4321/demo/scenario/ready
+
   Demo inbox       http://localhost:8790/mail
   First-run setup  http://localhost:4321/demo/scenario/setup
 

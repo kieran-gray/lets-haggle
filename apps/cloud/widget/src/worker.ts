@@ -1,12 +1,7 @@
-import {
-  bootstrap,
-  createSession,
-  resumePage,
-  resumeSession,
-  sessionRequest,
-  sessionWebSocket,
-  type HaggleEnv,
-} from "./haggle";
+import { bootstrap, createSession } from "./server/entry";
+import { resumePage, resumeSession } from "./server/resume";
+import { sessionRequest, sessionWebSocket } from "./server/session";
+import type { HaggleEnv } from "./server/env";
 
 export default {
   async fetch(request: Request, env: HaggleEnv): Promise<Response> {
@@ -24,8 +19,7 @@ export default {
         : resumePage(request, env, sessionId);
     }
 
-    if (url.pathname === "/v1/embed/bootstrap")
-      return bootstrap(request, env);
+    if (url.pathname === "/v1/embed/bootstrap") return bootstrap(request, env);
     if (url.pathname === "/v1/haggles") return createSession(request, env);
 
     const match = url.pathname.match(

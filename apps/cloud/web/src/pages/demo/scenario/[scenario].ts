@@ -1,4 +1,5 @@
 import type { APIRoute } from "astro";
+import { routes } from "@/lib/routes";
 
 const LOCAL_DEMO = import.meta.env.PUBLIC_LH_DEMO === "true";
 
@@ -10,5 +11,5 @@ export const GET: APIRoute = ({ cookies, params, redirect }) => {
     sameSite: "lax",
     path: "/",
   });
-  return redirect("/");
+  return redirect(scenario === "ready" ? routes.haggles : routes.home);
 };

@@ -62,7 +62,7 @@ Offer DO.
 | ---------------------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | `apps/cloud/web`             | Astro cloud dashboard      | Remove RAG pages, retain Clerk, islands, API facade, query cache, realtime, feedback, layout, and security headers             |
 | `apps/cloud/worker`          | Rust control plane         | Add offer aggregates to Organisation, replace workspace product state with a haggle-session slice, and retain the CQRS runtime |
-| `apps/cloud/widget`          | Ask widget Worker          | Retain loader, build, Turnstile, origin checks, tests, and theming; replace the answer panel with the centered haggle dialog   |
+| `apps/cloud/widget`          | Ask widget Worker          | Retain loader, build, Turnstile, origin checks, and tests; replace the answer panel with the fixed Lets Haggle dialog          |
 | `apps/cloud/workflows`       | Queue consumers            | Reduce to customer resume email, owner notification, Nango-proxied Stripe Checkout, and catalog synchronization                |
 | `services/auth-service`      | Clerk JWT verifier         | Reuse without changing its responsibility                                                                                      |
 | `packages/cloud-core`        | Wire contracts             | Replace RAG commands and queries with offer and session contracts after the copied baseline builds                             |
@@ -134,7 +134,7 @@ It owns:
   bootstrap read models
 - active, paused, and retired offer state
 - complete base product and price configuration
-- customer-visible theme and content
+- customer-visible content
 - allowed origins
 - server-only negotiation constraints
 - terms version, currency, and billing mode

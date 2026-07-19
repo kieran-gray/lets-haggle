@@ -127,7 +127,7 @@ Transform:
 - Do not retain the copied owner-slug registry. A later Stripe route registry may
   reuse its plain-SQL pattern without keeping a separate owner-handle lifecycle.
 - Widget-config domain code is the nearest starting point for the offer aggregate,
-  theme, allowed origins, validation, and creator-controlled active state inside
+  allowed origins, validation, and creator-controlled active state inside
   the Organisation DO.
 - The Organisation WebSocket change-set publishes offer and inbox snapshots. The
   Session DO publishes the live negotiation snapshot.
@@ -151,7 +151,7 @@ layers merely because the project is time-boxed.
 Keep initially:
 
 - esbuild split-bundle pipeline and stable loader name
-- loader boot, lazy app loading, theming, and public API handle
+- loader boot, lazy app loading, fixed product styling, and public API handle
 - exact origin normalization and fail-closed tests
 - lazy Turnstile loader, single-use token behavior, token-size cap, and Siteverify
   validation

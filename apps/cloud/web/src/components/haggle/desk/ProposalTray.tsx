@@ -39,6 +39,11 @@ export default function ProposalTray({
               </div>
             ))}
           </div>
+          {proposal.note && (
+            <p className="border-base-300 text-base-content/60 mt-3 border-t pt-3 text-xs leading-5 text-pretty">
+              “{proposal.note}”
+            </p>
+          )}
         </>
       ) : (
         <p className="text-base-content/45 py-8 text-xs">

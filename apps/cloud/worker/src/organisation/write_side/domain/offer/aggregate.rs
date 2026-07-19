@@ -79,7 +79,7 @@ impl Offer {
                     quantity: item.quantity,
                     required: item.required,
                     customer_can_remove: policy.customer_can_remove,
-                    customer_can_change_quantity: policy.minimum_quantity
+                    customer_can_change_quantity: policy.minimum_quantity.max(1)
                         != policy.maximum_quantity,
                     customer_can_suggest_unit_amount: policy.customer_can_suggest_unit_amount,
                 })
@@ -99,7 +99,6 @@ impl Offer {
             terms_version: self.configuration.terms_version.clone(),
             terms_url: self.configuration.terms_url.clone(),
             response_expectation_hours: self.configuration.response_expectation_hours,
-            theme: self.configuration.theme.clone(),
         }))
     }
 
@@ -320,8 +319,11 @@ fn validate_configuration(
         if !item_ids.insert(item.item_id.as_str()) {
             return invalid("Catalog item IDs must be unique");
         }
-        if item.quantity == 0 || item.quantity > 10_000 {
+        if item.quantity > 10_000 {
             return invalid("Item quantity is outside the supported range");
+        }
+        if item.required && item.quantity == 0 {
+            return invalid("A required item must have a baseline quantity");
         }
         if item.unit_amount < 0 || item.unit_amount > 100_000_000 {
             return invalid("Item amount is outside the supported range");
@@ -348,7 +350,11 @@ fn validate_configuration(
         if item.required && policy.customer_can_remove {
             return invalid("A required item cannot be removable");
         }
-        if policy.minimum_quantity > policy.maximum_quantity
+        if item.quantity == 0 && !policy.customer_can_remove {
+            return invalid("A zero-quantity add-on must remain optional");
+        }
+        if policy.maximum_quantity == 0
+            || policy.minimum_quantity > policy.maximum_quantity
             || item.quantity < policy.minimum_quantity
             || item.quantity > policy.maximum_quantity
             || policy.maximum_quantity > 10_000
@@ -391,17 +397,6 @@ fn validate_configuration(
         || configuration.response_expectation_hours > 720
     {
         return invalid("Response expectation must be between 1 and 720 hours");
-    }
-    for color in [
-        &configuration.theme.primary,
-        &configuration.theme.surface,
-        &configuration.theme.text,
-        &configuration.theme.muted,
-        &configuration.theme.border,
-    ] {
-        if !is_hex_color(color) {
-            return invalid("Theme colors must use six-digit hex values");
-        }
     }
     baseline_total(configuration)?;
     Ok(())
@@ -533,12 +528,6 @@ fn is_stripe_product_id(value: &str) -> bool {
             .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
 }
 
-fn is_hex_color(value: &str) -> bool {
-    value
-        .strip_prefix('#')
-        .is_some_and(|hex| hex.len() == 6 && hex.bytes().all(|byte| byte.is_ascii_hexdigit()))
-}
-
 fn invalid<T>(message: &str) -> Result<T, OfferDomainError> {
     Err(OfferDomainError::InvalidCommand(message.to_string()))
 }
@@ -547,7 +536,7 @@ fn invalid<T>(message: &str) -> Result<T, OfferDomainError> {
 mod tests {
     use lets_haggle_cloud_core::{
         BillingInterval, OfferCatalogItemSnapshot, OfferCheckoutConfiguration, OfferCheckoutMode,
-        OfferItemPolicy, OfferTheme,
+        OfferItemPolicy,
     };
 
     use super::*;
@@ -592,13 +581,6 @@ mod tests {
             terms_version: "terms_2026_07".into(),
             terms_url: "https://example.com/terms".into(),
             response_expectation_hours: 24,
-            theme: OfferTheme {
-                primary: "#315b78".into(),
-                surface: "#fffaf0".into(),
-                text: "#262421".into(),
-                muted: "#77716a".into(),
-                border: "#d8d0c4".into(),
-            },
         }
     }
 
@@ -687,6 +669,64 @@ mod tests {
         let mut invalid_config = configuration();
         invalid_config.policy[0].maximum_unit_amount = 20_000;
         assert!(Offer::handle_command(None, create(invalid_config)).is_err());
+    }
+
+    #[test]
+    fn add_ons_are_available_without_changing_the_baseline() {
+        let mut configuration = configuration();
+        configuration
+            .catalog_snapshot
+            .push(OfferCatalogItemSnapshot {
+                item_id: "itm_support".into(),
+                stripe_catalog_price_id: None,
+                stripe_product_id: None,
+                stripe_price_id: None,
+                name: "Priority support".into(),
+                description: None,
+                unit_amount: 5_000,
+                quantity: 0,
+                required: false,
+            });
+        configuration.policy.push(OfferItemPolicy {
+            item_id: "itm_support".into(),
+            customer_can_remove: true,
+            minimum_quantity: 0,
+            maximum_quantity: 1,
+            customer_can_suggest_unit_amount: false,
+            minimum_unit_amount: 5_000,
+            maximum_unit_amount: 5_000,
+            unit_amount_increment: 1,
+            depends_on: Vec::new(),
+        });
+
+        let offer =
+            Offer::from_events(&Offer::handle_command(None, create(configuration)).unwrap())
+                .unwrap();
+        let activation = Offer::handle_command(
+            Some(&offer),
+            OfferCommand::Activate {
+                offer_aggregate_id: Uuid::from_u128(1),
+                organisation_id: "org".into(),
+                offer_id: offer.offer_id().into(),
+                expected_config_version: 1,
+            },
+        )
+        .unwrap();
+        let active = lets_haggle_event_sourcing_rs::apply_events(Some(offer), &activation).unwrap();
+        let public = active.public_view().unwrap().unwrap();
+
+        assert_eq!(public.baseline_total, 24_900);
+        assert_eq!(public.items.len(), 2);
+        assert_eq!(public.items[1].quantity, 0);
+        assert!(!public.items[1].customer_can_change_quantity);
+    }
+
+    #[test]
+    fn required_items_cannot_have_zero_baseline_quantity() {
+        let mut invalid = configuration();
+        invalid.catalog_snapshot[0].quantity = 0;
+        invalid.policy[0].minimum_quantity = 0;
+        assert!(Offer::handle_command(None, create(invalid)).is_err());
     }
 
     #[test]

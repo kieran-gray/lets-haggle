@@ -48,23 +48,10 @@ impl ConfigTrait<Config> for Config {
     fn from_env(env: &Env) -> Result<Self, SetupError> {
         let allowed_origins = Self::parse_csv(env, "ALLOWED_ORIGINS")?;
         let haggle_gateway_secret = secret_or_var(env, "HAGGLE_GATEWAY_SECRET")?;
-        let merchant_agreement_keys = serde_json::from_str::<Vec<MerchantAgreementKey>>(
-            &secret_or_var(env, "HAGGLE_MERCHANT_AGREEMENT_KEYS")?,
-        )
-        .map_err(|error| {
-            SetupError::InvalidVariable(format!(
-                "HAGGLE_MERCHANT_AGREEMENT_KEYS is not valid JSON: {error}"
-            ))
-        })?;
-        if merchant_agreement_keys.is_empty()
-            || merchant_agreement_keys.iter().any(|entry| {
-                entry.key.len() < 24 || entry.key.len() > 256 || entry.organisation_id.is_empty()
-            })
-        {
-            return Err(SetupError::InvalidVariable(
-                "HAGGLE_MERCHANT_AGREEMENT_KEYS must contain scoped keys".to_string(),
-            ));
-        }
+        let merchant_agreement_keys_value =
+            optional_secret_or_var(env, "HAGGLE_MERCHANT_AGREEMENT_KEYS");
+        let merchant_agreement_keys =
+            parse_merchant_agreement_keys(merchant_agreement_keys_value.as_deref())?;
         let nango = NangoConfig {
             secret_key: secret_or_var(env, "NANGO_SECRET_KEY")?,
             webhook_secret: secret_or_var(env, "NANGO_WEBHOOK_SECRET")?,
@@ -88,6 +75,34 @@ fn secret_or_var(env: &Env, name: &str) -> Result<String, SetupError> {
         .map(|value| value.to_string())
         .or_else(|_| env.var(name).map(|value| value.to_string()))
         .map_err(|error| SetupError::MissingVariable(format!("{name}: {error}")))
+}
+
+fn optional_secret_or_var(env: &Env, name: &str) -> Option<String> {
+    env.secret(name)
+        .map(|value| value.to_string())
+        .or_else(|_| env.var(name).map(|value| value.to_string()))
+        .ok()
+}
+
+fn parse_merchant_agreement_keys(
+    value: Option<&str>,
+) -> Result<Vec<MerchantAgreementKey>, SetupError> {
+    let Some(value) = value.filter(|value| !value.trim().is_empty()) else {
+        return Ok(Vec::new());
+    };
+    let keys = serde_json::from_str::<Vec<MerchantAgreementKey>>(value).map_err(|error| {
+        SetupError::InvalidVariable(format!(
+            "HAGGLE_MERCHANT_AGREEMENT_KEYS is not valid JSON: {error}"
+        ))
+    })?;
+    if keys.iter().any(|entry| {
+        entry.key.len() < 24 || entry.key.len() > 256 || entry.organisation_id.is_empty()
+    }) {
+        return Err(SetupError::InvalidVariable(
+            "HAGGLE_MERCHANT_AGREEMENT_KEYS entries must contain scoped keys".to_string(),
+        ));
+    }
+    Ok(keys)
 }
 
 fn required_identifier(env: &Env, name: &str) -> Result<String, SetupError> {
@@ -154,4 +169,42 @@ fn service_base_url(env: &Env, name: &str, default: &str) -> Result<String, Setu
         )));
     }
     Ok(value.trim_end_matches('/').to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_merchant_agreement_keys;
+
+    #[test]
+    fn merchant_agreement_keys_are_optional() {
+        assert!(parse_merchant_agreement_keys(None).unwrap().is_empty());
+        assert!(
+            parse_merchant_agreement_keys(Some("   "))
+                .unwrap()
+                .is_empty()
+        );
+        assert!(
+            parse_merchant_agreement_keys(Some("[]"))
+                .unwrap()
+                .is_empty()
+        );
+    }
+
+    #[test]
+    fn configured_merchant_agreement_keys_remain_scoped() {
+        let keys = parse_merchant_agreement_keys(Some(
+            r#"[{"key":"merchant-agreement-key-1234","organisation_id":"org_test"}]"#,
+        ))
+        .unwrap();
+        assert_eq!(keys.len(), 1);
+        assert_eq!(keys[0].key, "merchant-agreement-key-1234");
+        assert_eq!(keys[0].organisation_id, "org_test");
+        assert!(parse_merchant_agreement_keys(Some("{}")).is_err());
+        assert!(
+            parse_merchant_agreement_keys(Some(
+                r#"[{"key":"too-short","organisation_id":"org_test"}]"#
+            ))
+            .is_err()
+        );
+    }
 }

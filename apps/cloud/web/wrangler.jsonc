@@ -22,7 +22,7 @@
     "required": ["CLERK_SECRET_KEY"],
   },
   "vars": {
-    "PUBLIC_CLERK_PUBLISHABLE_KEY": "pk_test_aW4tdmlwZXItNTAuY2xlcmsuYWNjb3VudHMuZGV2JA",
+    "PUBLIC_CLERK_PUBLISHABLE_KEY": "pk_live_Y2xlcmsubGV0cy1oYWdnbGUuY29tJA",
     "PUBLIC_URL": "https://app.lets-haggle.com",
   },
   "services": [

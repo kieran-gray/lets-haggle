@@ -6,6 +6,7 @@ export default function ReviewStage({
   configuration,
   ownerTotal,
   customerFloor,
+  customerCeiling,
   flexibleItems,
   readyBlockers,
   offerExists,
@@ -22,6 +23,7 @@ export default function ReviewStage({
   configuration: OfferConfiguration;
   ownerTotal: number;
   customerFloor: number;
+  customerCeiling: number;
   flexibleItems: number;
   readyBlockers: string[];
   offerExists: boolean;
@@ -76,16 +78,37 @@ export default function ReviewStage({
                 {formatOfferMoney(ownerTotal, configuration.currency)}
               </p>
               <div className="mt-4 space-y-2">
-                {configuration.catalog_snapshot.map((item) => (
-                  <div
-                    key={item.item_id}
-                    className="flex justify-between gap-4 text-xs"
-                  >
-                    <span>{item.name || "Unnamed item"}</span>
-                    <span className="shrink-0 font-mono">×{item.quantity}</span>
-                  </div>
-                ))}
+                {configuration.catalog_snapshot
+                  .filter((item) => item.quantity > 0)
+                  .map((item) => (
+                    <div
+                      key={item.item_id}
+                      className="flex justify-between gap-4 text-xs"
+                    >
+                      <span>{item.name || "Unnamed item"}</span>
+                      <span className="shrink-0 font-mono">
+                        ×{item.quantity}
+                      </span>
+                    </div>
+                  ))}
               </div>
+              {configuration.catalog_snapshot.some(
+                (item) => item.quantity === 0,
+              ) && (
+                <p className="text-base-content/45 mt-4 text-[10px] tracking-[0.1em] uppercase">
+                  {
+                    configuration.catalog_snapshot.filter(
+                      (item) => item.quantity === 0,
+                    ).length
+                  }{" "}
+                  available add-on
+                  {configuration.catalog_snapshot.filter(
+                    (item) => item.quantity === 0,
+                  ).length === 1
+                    ? ""
+                    : "s"}
+                </p>
+              )}
             </div>
             <div className="bg-base-content text-base-100 grid grid-cols-[1fr_auto_1fr] place-items-center sm:grid-cols-1 sm:grid-rows-[1fr_auto_1fr]">
               <span className="bg-base-100/25 h-px w-full sm:h-full sm:w-px" />
@@ -104,9 +127,9 @@ export default function ReviewStage({
                   : "Nothing"}
               </p>
               <p className="text-base-content/55 mt-3 text-xs leading-5">
-                {customerFloor === ownerTotal
+                {customerFloor === ownerTotal && customerCeiling === ownerTotal
                   ? `The package remains ${formatOfferMoney(ownerTotal, configuration.currency)}.`
-                  : `Allowed range ${formatOfferMoney(customerFloor, configuration.currency)} to ${formatOfferMoney(ownerTotal, configuration.currency)}.`}
+                  : `Allowed range ${formatOfferMoney(customerFloor, configuration.currency)} to ${formatOfferMoney(customerCeiling, configuration.currency)}.`}
               </p>
             </div>
           </div>

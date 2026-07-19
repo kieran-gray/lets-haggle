@@ -181,7 +181,7 @@ fn ensure_identity(
 mod tests {
     use lets_haggle_cloud_core::{
         BillingInterval, BillingMode, OfferCheckoutConfiguration, OfferCheckoutMode,
-        OfferConfiguration, OfferTheme, PublicOfferView,
+        OfferConfiguration, PublicOfferView,
     };
 
     use super::*;
@@ -206,13 +206,6 @@ mod tests {
             terms_version: "terms_1".into(),
             terms_url: "https://example.com/terms".into(),
             response_expectation_hours: 24,
-            theme: OfferTheme {
-                primary: "p".into(),
-                surface: "s".into(),
-                text: "t".into(),
-                muted: "m".into(),
-                border: "b".into(),
-            },
         };
         SessionInitialization {
             session_id: "hgl_test.AAAAAAAAAAAAAAAAAAAAAA".into(),
@@ -241,7 +234,6 @@ mod tests {
                 terms_version: "terms_1".into(),
                 terms_url: "https://example.com/terms".into(),
                 response_expectation_hours: 24,
-                theme: configuration.theme.clone(),
             },
             private_offer_configuration: configuration,
             requested_at: "2026-07-16T12:00:00Z".into(),

@@ -32,7 +32,6 @@ const offer = {
   terms_version: "terms_1",
   terms_url: "https://merchant.example/terms",
   response_expectation_hours: 24,
-  theme: {},
 };
 
 function makeEnv(
@@ -95,6 +94,24 @@ afterEach(() => {
 });
 
 describe("haggle bootstrap and entry", () => {
+  it("fails closed before bootstrap when an entry secret is missing", async () => {
+    const control = vi.fn(async () => Response.json(offer));
+    const { env } = makeEnv(control);
+    const response = await worker.fetch(
+      request("/v1/embed/bootstrap", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ offer_id: OFFER_ID }),
+      }),
+      {
+        ...env,
+        CLOUDFLARE_TURNSTILE_SECRET_KEY: undefined,
+      } as never,
+    );
+    expect(response.status).toBe(503);
+    expect(control).not.toHaveBeenCalled();
+  });
+
   it("binds a single-use grant to the exact origin and freezes contact data", async () => {
     const calls: Array<{ url: string; body: unknown }> = [];
     const { env, values } = makeEnv(async (url, init) => {

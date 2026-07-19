@@ -2,6 +2,7 @@
   "$schema": "../../../node_modules/wrangler/config-schema.json",
   "name": "lets-haggle-cloud-worker",
   "main": "build/worker/shim.mjs",
+  "account_id": "545f21f26da1265ce2f1f9449109a392",
   "compatibility_date": "2026-06-05",
   "compatibility_flags": ["nodejs_compat"],
   "build": {
@@ -19,7 +20,6 @@
   "secrets": {
     "required": [
       "HAGGLE_GATEWAY_SECRET",
-      "HAGGLE_MERCHANT_AGREEMENT_KEYS",
       "NANGO_SECRET_KEY",
       "NANGO_WEBHOOK_SECRET",
     ],

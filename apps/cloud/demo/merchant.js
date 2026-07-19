@@ -17,10 +17,9 @@ const elements = {
   cadence: document.querySelector("#selected-cadence"),
   items: document.querySelector("#selected-items"),
   total: document.querySelector("#selected-total"),
+  totalNote: document.querySelector("#selected-total-note"),
   haggle: document.querySelector("#haggle"),
-  listed: document.querySelector("#listed"),
   status: document.querySelector("#demo-status"),
-  ownerCount: document.querySelector("#owner-count"),
   newRun: document.querySelector("#new-run"),
 };
 
@@ -38,23 +37,81 @@ function loadEmbed() {
   return embedReady;
 }
 
-function renderItems(items) {
-  elements.items.replaceChildren(
-    ...items.map((item) => {
-      const row = document.createElement("div");
-      row.className = "manifest__row";
-      const copy = document.createElement("div");
-      const name = document.createElement("strong");
-      name.textContent = item.name;
-      const detail = document.createElement("small");
-      detail.textContent = item.description;
-      copy.append(name, detail);
-      const price = document.createElement("span");
-      price.textContent = money.format(item.unit_amount / 100);
-      row.append(copy, price);
-      return row;
-    }),
-  );
+function manifestRow(item, optional) {
+  const row = document.createElement("div");
+  row.className = `manifest__row${optional ? " manifest__row--optional" : ""}`;
+  const marker = document.createElement("span");
+  marker.className = "manifest__marker";
+  marker.setAttribute("aria-hidden", "true");
+  marker.textContent = optional ? "+" : "✓";
+  const copy = document.createElement("div");
+  copy.className = "manifest__copy";
+  const name = document.createElement("strong");
+  name.textContent = item.name;
+  const status = document.createElement("span");
+  status.className = "manifest__status";
+  status.textContent = optional ? "Not included" : "Included";
+  const detail = document.createElement("small");
+  detail.textContent = item.description;
+  copy.append(name, status, detail);
+  const price = document.createElement("div");
+  price.className = "manifest__price";
+  const value = document.createElement("strong");
+  value.textContent = `${optional ? "+" : ""}${money.format(
+    item.unit_amount / 100,
+  )}`;
+  const qualifier = document.createElement("small");
+  qualifier.textContent = optional ? "if added" : "in price";
+  price.append(value, qualifier);
+  row.append(marker, copy, price);
+  return row;
+}
+
+function manifestGroup(label, explanation, items, optional) {
+  const section = document.createElement("section");
+  section.className = `manifest-group${
+    optional ? " manifest-group--optional" : ""
+  }`;
+  const header = document.createElement("header");
+  const heading = document.createElement("strong");
+  heading.textContent = label;
+  const copy = document.createElement("span");
+  copy.textContent = explanation;
+  header.append(heading, copy);
+  section.append(header, ...items.map((item) => manifestRow(item, optional)));
+  return section;
+}
+
+function renderItems(offer) {
+  const included = offer.items.filter((item) => item.required !== false);
+  const optional = offer.items.filter((item) => item.required === false);
+  const groups = [
+    manifestGroup(
+      "Included in the starting price",
+      `${included.length} ${included.length === 1 ? "item" : "items"}`,
+      included,
+      false,
+    ),
+  ];
+  if (optional.length)
+    groups.push(
+      manifestGroup(
+        "Optional extras",
+        `Not included in ${money.format(offer.total / 100)}`,
+        optional,
+        true,
+      ),
+    );
+  elements.items.replaceChildren(...groups);
+  elements.totalNote.textContent = optional.length
+    ? `${included.length} ${
+        included.length === 1 ? "item is" : "items are"
+      } included. ${optional.length} ${
+        optional.length === 1 ? "extra is" : "extras are"
+      } not included.`
+    : `${included.length} ${
+        included.length === 1 ? "item is" : "items are"
+      } included.`;
 }
 
 function selectProgramme(offer) {
@@ -69,8 +126,7 @@ function selectProgramme(offer) {
   elements.description.textContent = offer.description;
   elements.cadence.textContent = offer.cadence;
   elements.total.textContent = money.format(offer.total / 100);
-  elements.listed.textContent = `Review at ${money.format(offer.total / 100)}`;
-  renderItems(offer.items);
+  renderItems(offer);
   widget?.destroy();
   widget = undefined;
 }
@@ -96,7 +152,11 @@ function renderProgrammes(offers) {
       copy.append(name, detail);
       const price = document.createElement("span");
       price.className = "programme-option__price";
-      price.textContent = money.format(offer.total / 100);
+      const from = document.createElement("span");
+      from.textContent = "From";
+      const amount = document.createElement("b");
+      amount.textContent = money.format(offer.total / 100);
+      price.append(from, amount);
       option.append(mark, copy, price);
       option.addEventListener("click", () => selectProgramme(offer));
       return option;
@@ -104,13 +164,11 @@ function renderProgrammes(offers) {
   );
   selectProgramme(offers.at(-1));
   elements.haggle.disabled = false;
-  elements.listed.disabled = false;
 }
 
 async function openSelected() {
   if (!selected) return;
   elements.haggle.disabled = true;
-  elements.listed.disabled = true;
   try {
     await loadEmbed();
     if (!widget) {
@@ -123,7 +181,6 @@ async function openSelected() {
     await widget.open();
   } finally {
     elements.haggle.disabled = false;
-    elements.listed.disabled = false;
   }
 }
 
@@ -136,22 +193,17 @@ async function loadState() {
     window.setTimeout(loadState, 500);
     return;
   }
-  elements.status.textContent = "Ready · no secrets";
-  elements.ownerCount.textContent = String(state.owner_turn_count ?? 0);
+  elements.status.textContent = "Ready";
   renderProgrammes(state.offers);
 }
 
 elements.haggle.addEventListener("click", openSelected);
-elements.listed.addEventListener("click", openSelected);
 elements.newRun.addEventListener("click", () => {
   widget?.destroy();
   widget = undefined;
   sessionStorage.clear();
-  elements.status.textContent = "Fresh customer seat ready";
-  window.setTimeout(
-    () => (elements.status.textContent = "Ready · no secrets"),
-    1400,
-  );
+  elements.status.textContent = "Customer reset";
+  window.setTimeout(() => (elements.status.textContent = "Ready"), 1400);
 });
 
 loadState().catch((error) => {

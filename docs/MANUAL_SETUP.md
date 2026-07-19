@@ -16,11 +16,11 @@ not deploy it until its domain and hosting resources have been provisioned.
 Choose the public addresses before configuring providers. The examples below are
 placeholders.
 
-- [ ] Owner dashboard: `https://app.example.com`
-- [ ] Widget and customer resume routes: `https://haggle.example.com`
-- [ ] Merchant agreement API: `https://api.example.com`
-- [ ] Notification sender: `notifications@example.com`
-- [ ] Test merchant origin: `https://merchant.example.com`
+- [x] Owner dashboard: `https://app.example.com`
+- [x] Widget and customer resume routes: `https://haggle.example.com`
+- [x] Merchant agreement API: `https://api.example.com`
+- [x] Notification sender: `notifications@example.com`
+- [x] Test merchant origin: `https://merchant.example.com`
 
 The Cloudflare `workers.dev` addresses can be used for the first sandbox run.
 Offer origins and Stripe return URLs must still be exact HTTPS values.
@@ -30,31 +30,31 @@ Offer origins and Stripe return URLs must still be exact HTTPS values.
 - [x] Configure a custom Clerk session token that exposes the active organisation
       ID and role as `org_id` and `org_role`.
 - [x] Use a Clerk development instance for the sandbox.
-- [ ] Enable the required owner sign-in methods.
-- [ ] Enable Organizations and require organization membership.
-- [ ] Allow owners to create organizations.
-- [ ] Ensure the organization creator receives the Admin role.
-- [ ] Create a test owner with a verified email address.
-- [ ] Create a test organization and record its `org_...` ID.
-- [ ] Copy the Clerk publishable key, secret key, and Frontend API URL.
-- [ ] Preview a session token with the test organization active and confirm that
+- [x] Enable the required owner sign-in methods.
+- [x] Enable Organizations and require organization membership.
+- [x] Allow owners to create organizations.
+- [x] Ensure the organization creator receives the Admin role.
+- [x] Create a test owner with a verified email address.
+- [x] Create a test organization and record its `org_...` ID.
+- [x] Copy the Clerk publishable key, secret key, and Frontend API URL.
+- [x] Preview a session token with the test organization active and confirm that
       `org_id` and `org_role` are populated.
 
 Update `services/auth-service/wrangler.jsonc`:
 
-- [ ] Replace the placeholder `AUTH_ISSUERS.clerk.issuer_url` with the exact
+- [x] Replace the placeholder `AUTH_ISSUERS.clerk.issuer_url` with the exact
       Frontend API URL used as the Clerk JWT `iss` value.
-- [ ] Keep `jwks_path` as `.well-known/jwks.json`.
-- [ ] Remove the empty `audience` property unless a Clerk token audience has been
+- [x] Keep `jwks_path` as `.well-known/jwks.json`.
+- [x] Remove the empty `audience` property unless a Clerk token audience has been
       configured deliberately. If one is configured, use the exact value.
-- [ ] Replace `ALLOWED_ORIGINS` with the owner dashboard origin.
+- [x] Replace `ALLOWED_ORIGINS` with the owner dashboard origin.
 
 Configure `apps/cloud/web`:
 
-- [ ] Set `PUBLIC_URL` to the owner dashboard URL.
-- [ ] Add `PUBLIC_CLERK_PUBLISHABLE_KEY` as a normal Worker variable.
-- [ ] Add `CLERK_SECRET_KEY` as a Worker secret.
-- [ ] Optionally set `PUBLIC_CLERK_SIGN_IN_URL=/sign-in` and
+- [x] Set `PUBLIC_URL` to the owner dashboard URL.
+- [x] Add `PUBLIC_CLERK_PUBLISHABLE_KEY` as a normal Worker variable.
+- [x] Add `CLERK_SECRET_KEY` as a Worker secret.
+- [x] Optionally set `PUBLIC_CLERK_SIGN_IN_URL=/sign-in` and
       `PUBLIC_CLERK_SIGN_UP_URL=/sign-up`.
 
 Configure `CLERK_SECRET_KEY` on `apps/cloud/workflows` as well. Workflows uses it
@@ -79,8 +79,8 @@ npx wrangler login
 npx wrangler whoami
 ```
 
-- [ ] Confirm that Wrangler selected the intended Cloudflare account.
-- [ ] Record the Cloudflare account ID for email delivery and CI.
+- [x] Confirm that Wrangler selected the intended Cloudflare account.
+- [x] Record the Cloudflare account ID for email delivery and CI.
 
 Do not add an `account_id` or deployment route to the marketing site until its
 Cloudflare resources have been provisioned.
@@ -95,9 +95,9 @@ npx wrangler kv namespace create lets-haggle-widget-kv
 npx wrangler kv namespace create lets-haggle-auth-jwks-cache
 ```
 
-- [ ] Put the first namespace ID in `apps/cloud/widget/wrangler.jsonc` as the
+- [x] Put the first namespace ID in `apps/cloud/widget/wrangler.jsonc` as the
       `WIDGET_KV` ID.
-- [ ] Put the second namespace ID in `services/auth-service/wrangler.jsonc` as the
+- [x] Put the second namespace ID in `services/auth-service/wrangler.jsonc` as the
       `LETS_HAGGLE_AUTH_JWKS_CACHE` ID.
 - [ ] Create separate KV namespaces if a second remote environment will run
       alongside the sandbox.
@@ -110,10 +110,10 @@ npx wrangler queues create lets-haggle-commerce-queue
 npx wrangler queues create lets-haggle-notification-queue
 ```
 
-- [ ] Confirm both queues appear in the Cloudflare dashboard.
-- [ ] Do not create Durable Objects manually. The `v1` control-plane migration
+- [x] Confirm both queues appear in the Cloudflare dashboard.
+- [x] Do not create Durable Objects manually. The `v1` control-plane migration
       creates `Organisation` and `HaggleSessionDurableObject`.
-- [ ] Do not create D1, R2, Vectorize, Workers AI, or additional queue resources.
+- [x] Do not create D1, R2, Vectorize, Workers AI, or additional queue resources.
 
 Cloudflare references:
 
@@ -133,17 +133,17 @@ Replace the remaining placeholders in the five active Wrangler configurations:
 
 Required changes:
 
-- [ ] Change the web `BACKEND` service target from
+- [x] Change the web `BACKEND` service target from
       `lets-haggle-cloud-worker-dev` to `lets-haggle-cloud-worker` for the default
       deployment.
-- [ ] Set the control-plane `ALLOWED_ORIGINS` to the owner dashboard origin.
-- [ ] Set the auth service `ALLOWED_ORIGINS` to the owner dashboard origin.
-- [ ] Add the web custom domain to the web Worker.
-- [ ] Add the widget custom domain to the widget Worker.
-- [ ] Add the API custom domain to the control-plane Worker if merchants will use
+- [x] Set the control-plane `ALLOWED_ORIGINS` to the owner dashboard origin.
+- [x] Set the auth service `ALLOWED_ORIGINS` to the owner dashboard origin.
+- [x] Add the web custom domain to the web Worker.
+- [x] Add the widget custom domain to the widget Worker.
+- [x] Add the API custom domain to the control-plane Worker if merchants will use
       the agreement API.
-- [ ] Keep Workflows private as a queue consumer.
-- [ ] Keep the auth service private behind its service binding.
+- [x] Keep Workflows private as a queue consumer.
+- [x] Keep the auth service private behind its service binding.
 
 Prefer keeping custom domains in Wrangler as the deployment source of truth:
 
@@ -160,16 +160,13 @@ Cloudflare reference:
 
 ## 6. Create the Turnstile widget
 
-- [ ] Create a dedicated Turnstile widget for the sandbox.
-- [ ] Add every merchant hostname where the Lets Haggle widget will render.
-- [ ] Enter hostnames without a scheme, port, path, or wildcard.
-- [ ] Put the public site key in
+- [x] Create a dedicated Turnstile widget for the sandbox.
+- [x] Put the public site key in
       `apps/cloud/widget/wrangler.jsonc` as
       `CLOUDFLARE_TURNSTILE_SITE_KEY`.
-- [ ] Add the private key to the widget Worker as
+- [x] Add the private key to the widget Worker as
       `CLOUDFLARE_TURNSTILE_SECRET_KEY`.
-- [ ] Leave `CLOUDFLARE_SITEVERIFY_URL` unchanged.
-- [ ] Create a separate Turnstile widget before adding a production environment.
+- [x] Leave `CLOUDFLARE_SITEVERIFY_URL` unchanged.
 
 The widget verifies both the `haggle-session` action and the exact merchant
 hostname returned by Siteverify.
@@ -181,14 +178,14 @@ Cloudflare references:
 
 ## 7. Configure Cloudflare Email Service
 
-- [ ] Ensure the notification domain uses Cloudflare DNS.
-- [ ] Open **Compute > Email Service > Email Sending**.
-- [ ] Onboard the notification domain.
-- [ ] Wait for the sending DNS records to verify.
-- [ ] Create an API token with `Email Sending: Edit`, scoped to the intended
+- [x] Ensure the notification domain uses Cloudflare DNS.
+- [x] Open **Compute > Email Service > Email Sending**.
+- [x] Onboard the notification domain.
+- [x] Wait for the sending DNS records to verify.
+- [x] Create an API token with `Email Sending: Edit`, scoped to the intended
       Cloudflare account.
-- [ ] Choose a sender address on the onboarded domain.
-- [ ] Send one provider-level test email before connecting the Workflows Worker.
+- [x] Choose a sender address on the onboarded domain.
+- [x] Send one provider-level test email before connecting the Workflows Worker.
 
 Configure these Workflows values:
 
@@ -211,19 +208,18 @@ Generate independent high-entropy values and retain them in a password manager.
 Do not put secrets in `vars`, Wrangler source, Git, shell history, or the marketing
 configuration.
 
-| Secret                             | Worker placement         | Relationship                                |
-| ---------------------------------- | ------------------------ | ------------------------------------------- |
-| `HAGGLE_GATEWAY_SECRET`            | Widget and control plane | Use exactly the same value in both Workers  |
-| `HAGGLE_TOKEN_SECRET`              | Widget                   | Use at least 32 random bytes                |
-| `HAGGLE_CONTACT_ENCRYPTION_SECRET` | Widget and Workflows     | Use exactly the same value in both Workers  |
-| `CLOUDFLARE_TURNSTILE_SECRET_KEY`  | Widget                   | Copy from the sandbox Turnstile widget      |
-| `HAGGLE_MERCHANT_AGREEMENT_KEYS`   | Control plane            | JSON array scoped by Clerk organization     |
-| `CLERK_SECRET_KEY`                 | Web and Workflows        | Copy the Clerk development secret into both |
-| `NANGO_SECRET_KEY`                 | Control plane, Workflows | Use the same Nango environment secret       |
-| `NANGO_WEBHOOK_SECRET`             | Control plane            | Copy the Nango webhook signing secret       |
-| `CLOUDFLARE_EMAIL_API_TOKEN`       | Workflows                | Use the Email Sending token                 |
+| Secret                             | Worker placement         | Relationship                                | Done |
+| ---------------------------------- | ------------------------ | ------------------------------------------- | ---- |
+| `HAGGLE_GATEWAY_SECRET`            | Widget and control plane | Use exactly the same value in both Workers  |  x   |
+| `HAGGLE_TOKEN_SECRET`              | Widget                   | Use at least 32 random bytes                |  x   |
+| `HAGGLE_CONTACT_ENCRYPTION_SECRET` | Widget and Workflows     | Use exactly the same value in both Workers  |  x   |
+| `CLOUDFLARE_TURNSTILE_SECRET_KEY`  | Widget                   | Copy from the sandbox Turnstile widget      |  x   |
+| `CLERK_SECRET_KEY`                 | Web and Workflows        | Copy the Clerk development secret into both |  x   |
+| `NANGO_SECRET_KEY`                 | Control plane, Workflows | Use the same Nango environment secret       |  x   |
+| `NANGO_WEBHOOK_SECRET`             | Control plane            | Copy the Nango webhook signing secret       |  x   |
+| `CLOUDFLARE_EMAIL_API_TOKEN`       | Workflows                | Use the Email Sending token                 |  x   |
 
-The merchant agreement credential secret is a JSON array:
+The optional merchant agreement credential secret is a JSON array:
 
 ```json
 [
@@ -239,6 +235,9 @@ The merchant agreement credential secret is a JSON array:
 - [ ] Store the merchant copy in its server-side secret store.
 - [ ] Remember that adding a merchant currently requires updating this static
       control-plane secret.
+
+Omit the secret or set it to `[]` when merchant agreement retrieval is not needed.
+The agreement endpoint then returns the same not-found response for every request.
 
 Each Worker stores its own encrypted copy of a shared secret. Adding a value to
 one Worker does not make it available to another. Use Worker settings or
@@ -395,7 +394,7 @@ Do not replace sandbox credentials with live credentials until all of these exis
 - [x] Self-serve Stripe App OAuth authorization through Nango.
 - [x] Authorization failure, reconnect, and account-mismatch handling.
 - [x] Product and Price import with explicit owner refresh.
-- [ ] Production Clerk domain support in the web content security policy.
+- [x] Production Clerk domain support in the web content security policy.
 - [ ] A production secret-rotation and merchant-key lifecycle.
 - [ ] A completed Stripe test-mode idempotency exercise.
 - [ ] Stripe App review and production OAuth credentials.

@@ -132,50 +132,6 @@ export default function CustomerAccessStage({
                 placeholder="terms_2026_07"
               />
             </Field>
-            <details>
-              <summary className="hover:text-primary cursor-pointer text-xs">
-                Customize appearance
-              </summary>
-              <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                {(
-                  Object.keys(configuration.theme) as Array<
-                    keyof OfferConfiguration["theme"]
-                  >
-                ).map((token) => (
-                  <Field key={token} label={token.replace("_", " ")}>
-                    <div className="join w-full">
-                      <input
-                        type="color"
-                        className="join-item h-10 w-12 cursor-pointer border p-0"
-                        value={configuration.theme[token]}
-                        onChange={(event) =>
-                          change({
-                            ...configuration,
-                            theme: {
-                              ...configuration.theme,
-                              [token]: event.target.value,
-                            },
-                          })
-                        }
-                      />
-                      <input
-                        className="input input-bordered join-item min-w-0 flex-1 font-mono text-xs"
-                        value={configuration.theme[token]}
-                        onChange={(event) =>
-                          change({
-                            ...configuration,
-                            theme: {
-                              ...configuration.theme,
-                              [token]: event.target.value,
-                            },
-                          })
-                        }
-                      />
-                    </div>
-                  </Field>
-                ))}
-              </div>
-            </details>
           </div>
         </details>
       </div>

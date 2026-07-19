@@ -110,34 +110,35 @@ but it must not consume the primary demonstration.
 
 ## Primary judge path
 
-| Time | Surface             | Judge action                                                                        | Product proof                                                   |
-| ---: | ------------------- | ----------------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| 0:00 | Northline Studio    | Compare three pricing options and select Annual programme.                          | Lets Haggle fits a real merchant purchase path.                 |
-| 0:20 | Selected package    | Press `Haggle with me`.                                                             | Merchant-owned inline entry, no floating launcher.              |
-| 0:35 | Customer dialog     | Use the prefilled demo contact and open a Haggle.                                   | Origin grant, verification, Session request, participant token. |
-| 0:55 | Customer Deal Spine | Remove Priority turnaround, change allowed amounts, and send the complete proposal. | Server policy, checked totals, immutable proposal v2.           |
-| 1:20 | Owner inbox         | Open the new `Your turn` row.                                                       | Organisation projection and owner-safe realtime summary.        |
-| 1:35 | Owner room          | Review the diff and send a £9,600 counter.                                          | Real owner command, Session serialization, proposal v3.         |
-| 2:00 | Customer dialog     | See the counter arrive without refreshing, then accept it.                          | Two-party WebSocket update and exact-version acceptance.        |
-| 2:25 | Agreement           | Inspect the sealed £9,600 manifest and terms reference.                             | Immutable agreement and role-safe projections.                  |
-| 2:45 | Checkout mirror     | Open merchant Checkout and compare every line.                                      | Queue-backed Checkout creation from the frozen agreement.       |
-| 3:10 | Owner room          | See the same agreement and Checkout-ready state.                                    | Shared commercial fact without a false paid state.              |
+| Time | Surface             | Judge action                                                                        | Product proof                                                                |
+| ---: | ------------------- | ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| 0:00 | Northline Studio    | Compare three pricing options and select Annual programme.                          | Lets Haggle fits a real merchant purchase path.                              |
+| 0:20 | Selected package    | Press `Haggle with me`.                                                             | Merchant-owned inline entry, no floating launcher.                           |
+| 0:35 | Customer dialog     | Use the prefilled demo contact and open a Haggle.                                   | Origin grant, verification, Session request, participant token.              |
+| 0:55 | Customer Deal Spine | Add Priority turnaround or change allowed amounts, then send the complete proposal. | Zero-baseline add-ons, server policy, checked totals, immutable proposal v2. |
+| 1:20 | Owner inbox         | Open the new `Your turn` row.                                                       | Organisation projection and owner-safe realtime summary.                     |
+| 1:35 | Owner room          | Review the diff and send a £9,600 counter.                                          | Real owner command, Session serialization, proposal v3.                      |
+| 2:00 | Customer dialog     | See the counter arrive without refreshing, then accept it.                          | Two-party WebSocket update and exact-version acceptance.                     |
+| 2:25 | Agreement           | Inspect the sealed £9,600 manifest and terms reference.                             | Immutable agreement and role-safe projections.                               |
+| 2:45 | Checkout mirror     | Open merchant Checkout and compare every line.                                      | Queue-backed Checkout creation from the frozen agreement.                    |
+| 3:10 | Owner room          | See the same agreement and Checkout-ready state.                                    | Shared commercial fact without a false paid state.                           |
 
 ### Expected primary proposal
 
 The active baseline is:
 
-| Item                      | Baseline | Customer may                             |
-| ------------------------- | -------: | ---------------------------------------- |
-| Creative studio retainer  |   £6,500 | Suggest an allowed unit amount           |
-| Post-production allowance |   £3,500 | Suggest an allowed unit amount           |
-| Priority turnaround       |   £2,000 | Remove or suggest an allowed unit amount |
-| Total                     |  £12,000 | Build one complete replacement proposal  |
+| Item                      | Baseline | Customer may                            |
+| ------------------------- | -------: | --------------------------------------- |
+| Creative studio retainer  |   £6,500 | Suggest an allowed unit amount          |
+| Post-production allowance |   £3,500 | Suggest an allowed unit amount          |
+| Priority turnaround       |       £0 | Add it for £2,000 or suggest an amount  |
+| Total                     |  £10,000 | Build one complete replacement proposal |
 
-The rehearsed customer proposal removes Priority turnaround and offers £9,100 for
-the remaining package. The owner counters at £9,600. The customer accepts
+The rehearsed customer proposal leaves Priority turnaround out and offers £9,000
+for the included package. The owner counters at £9,600. The customer accepts
 proposal v3. Exact server totals and policy enforcement remain authoritative, so
-the demo also works if the judge chooses different valid values.
+the demo also works if the judge adds the optional product or chooses different
+valid values.
 
 ## Merchant page
 
@@ -156,26 +157,24 @@ NORTHLINE / STUDIO
 
 Build a year of work with one studio.
 
-  Project sprint                         £4,800
-  Campaign system                       £8,400
-● Annual studio programme              £12,000
+  Project sprint                         £4,800 + add-ons
+  Campaign system                        £8,400 + add-ons
+● Annual studio programme              £10,000 + add-on
 
   Selected package
   Creative studio retainer               £6,500
   Post-production allowance              £3,500
-  Priority turnaround                    £2,000
+  Priority turnaround             add-on +£2,000
   ------------------------------------------------
-  Total                                 £12,000
+  Starting price                       £10,000
 
-  [ Haggle with me ]  [ Continue at £12,000 ]
+  [ Haggle with me ]
 ```
 
-`Haggle with me` is the primary action for the selected package. `Continue at
-£12,000` proves that negotiation is optional. It opens a compact baseline review,
-creates the normal Session, and lets the customer accept the owner's
-pre-authorized proposal in one step. Checkout still comes from the resulting
-frozen agreement. Package changes update the manifest and the Offer handle used
-by the embed controller.
+`Haggle with me` opens the selected Offer. Starting prices include only baseline
+products, while zero-quantity optional products stay visible as priced add-ons.
+Package changes update the manifest and the Offer handle used by the embed
+controller.
 
 ### Embed contract
 
@@ -184,7 +183,7 @@ The loader needs a true merchant-controlled entry mode:
 - initialize an Offer without rendering the built-in launcher;
 - return a handle with `open`, `close`, and `destroy`;
 - allow the merchant's inline button to call `open`;
-- retain lazy loading, theme application, accessibility, and deduplication;
+- retain lazy loading, fixed product styling, accessibility, and deduplication;
 - render no hidden or off-screen floating button.
 
 The current in-memory demo server and automatic owner response are replaced. The
@@ -286,14 +285,16 @@ at this point.
 
 ## Local demo conductor
 
-A thin local-only strip sits above the merchant page and replaces narration:
+A thin local-only strip sits above the merchant page and makes the two-seat
+journey explicit:
 
-- `Customer store`
-- `Owner desk`
-- `Demo inbox`
-- `First-run setup`
-- `Recovery lab`
-- `New customer run`
+- `1 · Customer store · This tab`
+- `2 · Open owner desk`
+- `Reset customer`
+
+The owner desk repeats the same two-tab map in its local-only sidebar. Judges
+open the Customer store and Owner desk before starting and keep both tabs open
+for the full haggle.
 
 The active item and unread owner or mail count update quietly. The strip may be
 sticky, but no negotiation call to action floats over merchant content.

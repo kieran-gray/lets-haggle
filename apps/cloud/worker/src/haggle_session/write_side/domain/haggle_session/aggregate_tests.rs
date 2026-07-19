@@ -1,7 +1,7 @@
 use lets_haggle_cloud_core::{
     BillingInterval, BillingMode, OfferCatalogItemSnapshot, OfferCheckoutConfiguration,
-    OfferCheckoutMode, OfferConfiguration, OfferItemPolicy, OfferTheme, ProposalInput,
-    ProposalItemInput, PublicOfferItem, PublicOfferView,
+    OfferCheckoutMode, OfferConfiguration, OfferItemPolicy, ProposalInput, ProposalItemInput,
+    PublicOfferItem, PublicOfferView,
 };
 use lets_haggle_event_sourcing_rs::apply_events;
 
@@ -10,13 +10,6 @@ use crate::haggle_session::read_side::read_models::haggle_session::merchant_agre
 use super::*;
 
 fn initialization() -> SessionInitialization {
-    let theme = OfferTheme {
-        primary: "#315f73".into(),
-        surface: "#fbf8f1".into(),
-        text: "#24231f".into(),
-        muted: "#666158".into(),
-        border: "#d9d0c1".into(),
-    };
     let catalog_snapshot = vec![
         OfferCatalogItemSnapshot {
             item_id: "seats".into(),
@@ -37,7 +30,7 @@ fn initialization() -> SessionInitialization {
             name: "Priority support".into(),
             description: None,
             unit_amount: 2_000,
-            quantity: 1,
+            quantity: 0,
             required: false,
         },
     ];
@@ -56,7 +49,7 @@ fn initialization() -> SessionInitialization {
         OfferItemPolicy {
             item_id: "support".into(),
             customer_can_remove: true,
-            minimum_quantity: 1,
+            minimum_quantity: 0,
             maximum_quantity: 1,
             customer_can_suggest_unit_amount: false,
             minimum_unit_amount: 2_000,
@@ -82,7 +75,7 @@ fn initialization() -> SessionInitialization {
             name: "Priority support".into(),
             description: None,
             unit_amount: 2_000,
-            quantity: 1,
+            quantity: 0,
             required: false,
             customer_can_remove: true,
             customer_can_change_quantity: false,
@@ -112,11 +105,10 @@ fn initialization() -> SessionInitialization {
             billing_interval: Some(BillingInterval::Month),
             checkout_mode: OfferCheckoutMode::MerchantManaged,
             items: public_items,
-            baseline_total: 12_000,
+            baseline_total: 10_000,
             terms_version: "terms_1".into(),
             terms_url: "https://example.com/terms".into(),
             response_expectation_hours: 24,
-            theme: theme.clone(),
         },
         private_offer_configuration: OfferConfiguration {
             name: "Growth plan".into(),
@@ -137,7 +129,6 @@ fn initialization() -> SessionInitialization {
             terms_version: "terms_1".into(),
             terms_url: "https://example.com/terms".into(),
             response_expectation_hours: 24,
-            theme,
         },
         requested_at: "2026-07-16T12:00:00Z".into(),
         expires_at: "2026-07-23T12:00:00Z".into(),
@@ -152,6 +143,93 @@ fn initialized() -> (HaggleSession, Vec<HaggleSessionEvent>) {
     .expect("initialize session");
     let session = apply_events(None, &events).expect("initialized state");
     (session, events)
+}
+
+#[test]
+fn initialization_starts_with_the_baseline_and_keeps_add_ons_available() {
+    let (session, _) = initialized();
+    assert_eq!(session.current_proposal().total, 10_000);
+    assert_eq!(session.current_proposal().items.len(), 1);
+    assert_eq!(session.current_proposal().items[0].item_id, "seats");
+    assert_eq!(session.initialization().public_offer.items.len(), 2);
+}
+
+#[test]
+fn customer_can_add_a_zero_baseline_item() {
+    let (initial, _) = initialized();
+    let aggregate_id = initial.aggregate_id;
+    let events = HaggleSession::handle_command(
+        Some(&initial),
+        HaggleSessionDomainCommand::Counter {
+            aggregate_id,
+            actor: ParticipantRole::Customer,
+            command_id: "add_support".into(),
+            expected_session_version: 1,
+            based_on_proposal_version: 1,
+            proposal: ProposalInput {
+                items: vec![
+                    ProposalItemInput {
+                        item_id: "seats".into(),
+                        included: true,
+                        quantity: 10,
+                        unit_amount: 1_000,
+                    },
+                    ProposalItemInput {
+                        item_id: "support".into(),
+                        included: true,
+                        quantity: 1,
+                        unit_amount: 2_000,
+                    },
+                ],
+                note: None,
+            },
+            occurred_at: "2026-07-16T12:05:00Z".into(),
+        },
+    )
+    .expect("customer adds support");
+    let countered = apply_events(Some(initial), &events).expect("countered session");
+    assert_eq!(countered.current_proposal().items.len(), 2);
+    assert_eq!(countered.current_proposal().total, 12_000);
+}
+
+#[test]
+fn notification_delivery_does_not_invalidate_a_participant_command() {
+    let (initial, _) = initialized();
+    let aggregate_id = initial.aggregate_id;
+    let notification = HaggleSession::handle_command(
+        Some(&initial),
+        HaggleSessionDomainCommand::RecordNotification {
+            aggregate_id,
+            command_id: "customer_notification".into(),
+            message_id: "message_1".into(),
+            notification_kind: "customer".into(),
+            accepted: true,
+            reason_code: None,
+            occurred_at: "2026-07-16T12:01:00Z".into(),
+        },
+    )
+    .expect("record notification");
+    let notified = apply_events(Some(initial), &notification).expect("notified session");
+    assert_eq!(notified.session_version, 1);
+    assert_eq!(
+        notified.customer_notification_status,
+        NotificationDeliveryStatus::Accepted
+    );
+    assert_eq!(notified.last_activity_at, "2026-07-16T12:00:00Z");
+
+    HaggleSession::handle_command(
+        Some(&notified),
+        HaggleSessionDomainCommand::Counter {
+            aggregate_id,
+            actor: ParticipantRole::Customer,
+            command_id: "counter_after_notification".into(),
+            expected_session_version: 1,
+            based_on_proposal_version: 1,
+            proposal: customer_counter(),
+            occurred_at: "2026-07-16T12:05:00Z".into(),
+        },
+    )
+    .expect("counter after notification delivery");
 }
 
 #[test]

@@ -16,6 +16,9 @@ const org = await api.organisations.active(Astro.locals.auth());
     <PageColumn>
       <header>
         <h1 class="text-2xl font-semibold tracking-tight">Haggles</h1>
+        <p class="text-base-content/50 mt-2 text-sm">
+          Open the proposal that needs your reply.
+        </p>
       </header>
       <Island name="HaggleInbox" props={{ org }} />
     </PageColumn>

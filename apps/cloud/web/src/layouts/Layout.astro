@@ -30,7 +30,11 @@ const localDemo = import.meta.env.PUBLIC_LH_DEMO === "true";
 ---
 
 <!doctype html>
-<html lang="en" data-theme="lets-haggle">
+<html
+  lang="en"
+  data-theme="lets-haggle"
+  data-local-demo={localDemo ? "true" : undefined}
+>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -47,6 +51,10 @@ const localDemo = import.meta.env.PUBLIC_LH_DEMO === "true";
     <script is:inline>
       (function () {
         try {
+          if (document.documentElement.dataset.localDemo === "true") {
+            document.documentElement.setAttribute("data-theme", "lets-haggle");
+            return;
+          }
           var stored = localStorage.getItem("lh-theme");
           var dark = stored
             ? stored === "dark"

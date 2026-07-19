@@ -30,10 +30,13 @@ const org = suppliedOrg ?? (await api.organisations.active(auth));
 const localDemo = import.meta.env.PUBLIC_LH_DEMO === "true";
 
 const navItems: { label: string; href: string; icon: IconName }[] = [
-  { label: "Home", href: routes.home, icon: "home" },
+  ...(!localDemo
+    ? [{ label: "Home", href: routes.home, icon: "home" as const }]
+    : []),
   { label: "Haggles", href: routes.haggles, icon: "swap" },
   { label: "Offers", href: routes.offers, icon: "stack" },
 ];
+const shellHome = localDemo ? routes.haggles : routes.home;
 ---
 
 <div
@@ -52,6 +55,12 @@ const navItems: { label: string; href: string; icon: IconName }[] = [
     (function () {
       try {
         if (!window.matchMedia("(min-width: 1024px)").matches) return;
+        var demo = document.querySelector('[data-local-demo="true"]');
+        if (demo) {
+          var demoDrawer = document.getElementById("app-drawer");
+          if (demoDrawer) demoDrawer.checked = true;
+          return;
+        }
         var saved = localStorage.getItem("lh-drawer-open");
         if (saved === null) return;
         var el = document.getElementById("app-drawer");
@@ -95,7 +104,7 @@ const navItems: { label: string; href: string; icon: IconName }[] = [
         </div>
       </div>
       <div class="navbar-end">
-        <ThemeToggle />
+        {!localDemo && <ThemeToggle />}
       </div>
     </div>
 
@@ -132,7 +141,7 @@ const navItems: { label: string; href: string; icon: IconName }[] = [
       class="is-drawer-close:w-14 is-drawer-open:w-60 is-drawer-close:overflow-visible is-drawer-open:overflow-hidden bg-base-100 border-base-300 flex min-h-full flex-col items-start border-r"
     >
       <a
-        href={routes.home}
+        href={shellHome}
         class="border-base-300 is-drawer-close:justify-center flex h-16 w-full shrink-0 items-center gap-3 border-b px-3"
       >
         <img
@@ -152,7 +161,7 @@ const navItems: { label: string; href: string; icon: IconName }[] = [
         localDemo ? (
           <div class="is-drawer-close:justify-center border-base-300 flex min-h-13 w-full border-b p-2">
             <a
-              href={routes.home}
+              href={shellHome}
               class="is-drawer-close:justify-center hover:bg-base-200 rounded-field flex min-h-11 w-full items-center gap-3 px-2"
             >
               <span class="bg-success size-2 shrink-0 rounded-full" />
@@ -266,32 +275,6 @@ const navItems: { label: string; href: string; icon: IconName }[] = [
               stripeHref={routes.stripeSettings}
               active={path.startsWith(routes.settings)}
             />
-            <a
-              href="/demo/scenario/ready"
-              class="is-drawer-close:justify-center hover:bg-base-200 border-base-300 flex min-h-12 w-full items-center gap-3 border-t px-4 py-2"
-            >
-              <span class="border-success/40 text-success grid size-7 shrink-0 place-items-center rounded-full border font-mono text-[10px]">
-                NS
-              </span>
-              <span class="is-drawer-close:hidden min-w-0">
-                <strong class="block truncate text-xs">Demo owner</strong>
-                <span class="text-base-content/45 block text-[10px]">
-                  No sign-in required
-                </span>
-              </span>
-            </a>
-            <div
-              class="is-drawer-close:tooltip is-drawer-close:tooltip-right border-base-300 flex w-full justify-center border-t p-2"
-              data-tip="Expand"
-            >
-              <label
-                for="app-drawer"
-                class="btn btn-ghost btn-sm btn-square drawer-button is-drawer-open:rotate-y-180 w-full"
-                aria-label="Collapse navigation"
-              >
-                <Icon name="chevrons-right" class="size-4" />
-              </label>
-            </div>
           </div>
         ) : (
           <Show when="signed-in">
@@ -381,6 +364,8 @@ const navItems: { label: string; href: string; icon: IconName }[] = [
       "app-drawer",
     ) as HTMLInputElement | null;
     if (!toggle || toggle.dataset.persistBound) return;
+    const appRoot = document.querySelector<HTMLElement>("[data-app-root]");
+    if (appRoot?.dataset.localDemo === "true") return;
     toggle.dataset.persistBound = "1";
     toggle.addEventListener("change", () => {
       if (!window.matchMedia("(min-width: 1024px)").matches) return;

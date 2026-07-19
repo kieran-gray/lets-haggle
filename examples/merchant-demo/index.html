@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="A focused launch package from an independent product studio."
+    />
+    <meta name="color-scheme" content="light" />
+    <title>Northline Studio · Launch site</title>
+    <link rel="stylesheet" href="./styles.css" />
+    <script defer src="./config.js"></script>
+    <script defer src="./page.js"></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="identity" href="./" aria-label="Home">
+        <span class="identity__mark" data-merchant-short-name>NS</span>
+        <span>
+          <strong data-merchant-name>Northline Studio</strong>
+          <small data-merchant-descriptor>Independent product studio</small>
+        </span>
+      </a>
+      <p class="availability">
+        <span aria-hidden="true"></span>
+        <span data-merchant-availability>Taking one August project</span>
+      </p>
+    </header>
+
+    <main>
+      <section class="hero" aria-labelledby="page-title">
+        <div class="hero__copy">
+          <p class="eyebrow" data-offer-eyebrow>A ten-day launch package</p>
+          <h1 id="page-title" data-offer-headline>
+            A sharp website,<br />shaped to fit.
+          </h1>
+          <p class="introduction" data-offer-introduction>
+            I run a small independent studio, so the scope does not have to be
+            rigid. If you need to trade time, features, or price, we can agree a
+            version that works for both of us.
+          </p>
+
+          <dl class="working-notes">
+            <div>
+              <dt>Based in</dt>
+              <dd data-merchant-location>London · Working worldwide</dd>
+            </div>
+            <div>
+              <dt>Open to changing</dt>
+              <dd data-negotiable-summary>Scope, timeline, payment schedule</dd>
+            </div>
+          </dl>
+        </div>
+
+        <article class="estimate" aria-labelledby="offer-name">
+          <div class="estimate__edge" aria-hidden="true">Open to fit</div>
+          <header class="estimate__header">
+            <span data-offer-reference>Estimate 024</span>
+            <span data-offer-cadence>One-off</span>
+          </header>
+
+          <div class="estimate__intro">
+            <p>Prepared scope</p>
+            <h2 id="offer-name" data-offer-name>Launch site</h2>
+            <p data-offer-description>
+              Strategy, design, and a production-ready site for one focused
+              launch.
+            </p>
+          </div>
+
+          <ul class="scope-list" data-offer-items>
+            <li class="scope-row">
+              <span>
+                <strong>Preparing scope</strong>
+                <small>Your configured line items will appear here.</small>
+              </span>
+              <b>—</b>
+            </li>
+          </ul>
+
+          <div class="estimate__total">
+            <span>
+              <small>Listed package</small>
+              <strong data-offer-total>£0</strong>
+            </span>
+            <small>Before any agreed changes</small>
+          </div>
+
+          <div class="change-list" aria-label="Negotiable terms">
+            <p>What we can shape</p>
+            <ul data-negotiable-list></ul>
+          </div>
+
+          <div class="estimate__actions">
+            <button class="haggle-button" type="button" data-haggle-button>
+              <span data-haggle-label>Haggle this package</span>
+              <span aria-hidden="true">↗</span>
+            </button>
+            <a class="listed-link" href="#" data-fixed-price-link>
+              Book at the listed price
+            </a>
+          </div>
+
+          <p class="widget-status" role="status" aria-live="polite" hidden></p>
+          <p class="response-note" data-response-time>
+            I usually reply within four hours.
+          </p>
+        </article>
+      </section>
+
+      <section class="process" aria-labelledby="process-title">
+        <div>
+          <p class="eyebrow">A straightforward conversation</p>
+          <h2 id="process-title">The listed offer stays available.</h2>
+        </div>
+        <ol>
+          <li>
+            <span>01</span>
+            <p>Open a private haggle and adjust the eligible parts.</p>
+          </li>
+          <li>
+            <span>02</span>
+            <p>We take turns proposing one complete version of the package.</p>
+          </li>
+          <li>
+            <span>03</span>
+            <p>Accept one exact agreement, then continue to secure Checkout.</p>
+          </li>
+        </ol>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <span data-footer-name>Northline Studio</span>
+      <a data-footer-email href="mailto:hello@example.com">hello@example.com</a>
+      <span>Independent means flexible</span>
+    </footer>
+  </body>
+</html>

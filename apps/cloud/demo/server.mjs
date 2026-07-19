@@ -50,6 +50,31 @@ const products = [
     description: "One launch campaign with a reusable visual system.",
     active: true,
   },
+  {
+    id: "prod_demo_workshop",
+    name: "Stakeholder workshop",
+    description:
+      "A facilitated half-day to align the brief and decision makers.",
+    active: true,
+  },
+  {
+    id: "prod_demo_testing",
+    name: "Prototype testing",
+    description: "One moderated testing round with a concise findings report.",
+    active: true,
+  },
+  {
+    id: "prod_demo_film",
+    name: "Launch film",
+    description: "A short launch film with edit, sound, and delivery masters.",
+    active: true,
+  },
+  {
+    id: "prod_demo_social",
+    name: "Social rollout kit",
+    description: "Channel-ready launch assets for the first social rollout.",
+    active: true,
+  },
 ];
 
 const prices = [
@@ -70,6 +95,10 @@ const prices = [
   stripePrice("price_demo_priority", "prod_demo_priority", 200_000),
   stripePrice("price_demo_sprint", "prod_demo_sprint", 480_000),
   stripePrice("price_demo_campaign", "prod_demo_campaign", 840_000),
+  stripePrice("price_demo_workshop", "prod_demo_workshop", 120_000),
+  stripePrice("price_demo_testing", "prod_demo_testing", 160_000),
+  stripePrice("price_demo_film", "prod_demo_film", 280_000),
+  stripePrice("price_demo_social", "prod_demo_social", 180_000),
 ];
 
 function stripePrice(id, product, unitAmount, interval) {
@@ -266,9 +295,9 @@ function checkoutPage(session) {
     session.params.get("metadata[haggle_agreement_id]") ?? "Agreement";
   const successUrl = session.params.get("success_url") ?? "/";
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Checkout · Northline Studio</title>
-  <style>:root{font-family:Inter,system-ui,sans-serif;color:#17221e;background:#f4f1eb}*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;grid-template-columns:1fr 1fr}.summary{padding:10vh 8vw;background:#e7e3da}.checkout{padding:10vh 8vw;background:white}.stripe{color:#635bff;font-weight:800;font-size:22px}.demo{font:700 10px ui-monospace,monospace;text-transform:uppercase;letter-spacing:.1em;background:#eeeefe;color:#524bc0;padding:7px 9px;border-radius:999px;margin-left:10px}h1{font:700 38px/1.1 Georgia,serif;margin:55px 0 12px}.agreement{color:#6f7772;font:12px ui-monospace,monospace;overflow-wrap:anywhere}ul{list-style:none;margin:38px 0 25px;padding:0;border-block:1px solid #cbc8c0}li{display:flex;justify-content:space-between;align-items:center;padding:18px 0;border-bottom:1px solid #d5d1ca}li:last-child{border:0}li strong,li small{display:block}li small{color:#747b77;margin-top:5px}.total{display:flex;justify-content:space-between;font-size:20px}.checkout h2{font:700 26px Georgia,serif;margin:50px 0 8px}.checkout p{color:#6a726e;line-height:1.55}.field{height:50px;border:1px solid #d8d6d0;border-radius:9px;margin-top:15px;padding:15px;color:#777}.pay{display:block;width:100%;border:0;border-radius:9px;margin-top:24px;padding:16px;background:#635bff;color:white;text-align:center;text-decoration:none;font-weight:750}.notice{margin-top:18px;padding:14px;background:#f5f3ff;color:#554eb5;border-radius:8px;font-size:12px;line-height:1.45}@media(max-width:720px){body{grid-template-columns:1fr}.summary,.checkout{padding:50px 8vw}h1{margin-top:35px}}</style></head>
-  <body><section class="summary"><span class="stripe">stripe</span><span class="demo">Checkout simulator</span><h1>Northline Studio</h1><p class="agreement">${escapeHtml(agreement)}</p><ul>${rows}</ul><div class="total"><span>Total due</span><strong>${new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP" }).format(total / 100)}</strong></div></section>
-  <section class="checkout"><h2>Payment details</h2><p>The Checkout Session was created by the real local workflow from the frozen agreement.</p><div class="field">demo@customer.test</div><div class="field">4242 4242 4242 4242</div><a class="pay" href="${escapeHtml(successUrl)}">Complete demo handoff</a><div class="notice">This page deliberately never reports “paid”. The merchant owns payment webhooks, fulfilment, refunds, and subscription lifecycle.</div></section></body></html>`;
+  <style>:root{font-family:Inter,system-ui,sans-serif;color:#22231f;background:#f6f1e7}*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(320px,.8fr)}.summary{padding:8vh 8vw;background:#fffaf0}.handoff{padding:8vh 6vw;background:#315f73;color:#fffaf0}.brand{font:700 11px ui-monospace,monospace;letter-spacing:.12em;text-transform:uppercase}.demo{display:inline-block;margin-left:10px;padding:5px 7px;border:1px solid #fffaf066;font:700 9px ui-monospace,monospace;letter-spacing:.1em;text-transform:uppercase}h1{font:700 clamp(36px,5vw,64px)/1 Georgia,serif;letter-spacing:-.04em;margin:56px 0 12px}.agreement{color:#6f7772;font:11px ui-monospace,monospace;overflow-wrap:anywhere}ul{list-style:none;margin:38px 0 25px;padding:0;border-block:1px solid #d5ccbc}li{display:flex;justify-content:space-between;align-items:center;gap:24px;padding:16px 0;border-bottom:1px solid #d5ccbc}li:last-child{border:0}li strong,li small{display:block}li small{color:#747b77;margin-top:5px}.total{display:flex;justify-content:space-between;align-items:baseline;gap:20px;font-size:18px}.total strong{font:700 30px ui-monospace,monospace}.handoff h2{font:700 30px/1.1 Georgia,serif;margin:56px 0 14px}.handoff p{color:#fffaf0b3;line-height:1.6}.return{display:block;width:100%;margin-top:28px;padding:15px 18px;border:1px solid #fffaf0;background:#fffaf0;color:#22231f;text-align:center;text-decoration:none;font-weight:750}.boundary{margin-top:18px;padding-top:18px;border-top:1px solid #fffaf03d;color:#fffaf099;font-size:12px;line-height:1.55}@media(max-width:720px){body{grid-template-columns:1fr}.summary,.handoff{padding:48px 8vw}h1,.handoff h2{margin-top:32px}}</style></head>
+  <body><section class="summary"><span class="brand">Northline Checkout</span><span class="demo">Local handoff</span><h1>Exact agreement</h1><p class="agreement">${escapeHtml(agreement)}</p><ul>${rows}</ul><div class="total"><span>Total</span><strong>${new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP" }).format(total / 100)}</strong></div></section>
+  <section class="handoff"><span class="brand">Payment handoff</span><h2>The agreed package arrived intact.</h2><p>In production, the merchant's Stripe-hosted Checkout starts here.</p><a class="return" href="${escapeHtml(successUrl)}">Return to Northline Studio</a><div class="boundary">Lets Haggle stops at Checkout ready. Northline owns payment, receipts, fulfilment, refunds, and webhooks.</div></section></body></html>`;
 }
 
 async function deliverNangoWebhook(session) {
