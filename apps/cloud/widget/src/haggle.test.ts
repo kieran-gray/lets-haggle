@@ -30,7 +30,6 @@ const offer = {
     },
   ],
   baseline_total: 10_000,
-  terms_version: "terms_1",
   terms_url: "https://merchant.example/terms",
   response_expectation_hours: 24,
 };

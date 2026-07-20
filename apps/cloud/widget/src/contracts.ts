@@ -21,7 +21,6 @@ export interface PublicOffer {
   checkout_mode: "stripe_hosted" | "merchant_managed";
   items: PublicOfferItem[];
   baseline_total: number;
-  terms_version: string;
   terms_url: string;
   response_expectation_hours: number;
 }
@@ -45,7 +44,6 @@ export interface Proposal {
   items: ProposalItem[];
   total: number;
   note?: string;
-  terms_version: string;
   terms_hash: string;
   created_at: string;
 }

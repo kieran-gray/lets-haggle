@@ -96,7 +96,6 @@ impl Offer {
             checkout_mode: self.configuration.checkout.mode,
             items,
             baseline_total: self.baseline_total()?,
-            terms_version: self.configuration.terms_version.clone(),
             terms_url: self.configuration.terms_url.clone(),
             response_expectation_hours: self.configuration.response_expectation_hours,
         }))
@@ -390,7 +389,6 @@ fn validate_configuration(
     if for_activation && configuration.allowed_origins.is_empty() {
         return invalid("Add at least one allowed origin before activation");
     }
-    bounded_text(&configuration.terms_version, "Terms version", 120)?;
     if !is_https_url(&configuration.terms_url) {
         return invalid("Terms URL must be an HTTPS URL");
     }
@@ -579,7 +577,6 @@ mod tests {
                 depends_on: Vec::new(),
             }],
             allowed_origins: vec!["https://example.com".into()],
-            terms_version: "terms_2026_07".into(),
             terms_url: "https://example.com/terms".into(),
             response_expectation_hours: 24,
         }

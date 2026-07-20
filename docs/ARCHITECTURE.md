@@ -132,7 +132,7 @@ It owns:
 - customer-visible content
 - allowed origins
 - server-only negotiation constraints
-- terms version, currency, and billing mode
+- terms URL, currency, and billing mode
 - actionable owner inbox summaries
 - owner notification routing through Clerk and the owner inbox
 - hibernatable owner-dashboard query subscriptions

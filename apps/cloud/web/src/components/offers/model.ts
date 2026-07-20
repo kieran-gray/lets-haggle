@@ -57,7 +57,6 @@ export function newOfferConfiguration(
     catalog_snapshot: [item],
     policy: [policy],
     allowed_origins: [],
-    terms_version: "",
     terms_url: "",
     response_expectation_hours: 24,
   };
@@ -155,7 +154,6 @@ export function normalizedConfiguration(
     allowed_origins: configuration.allowed_origins
       .map((origin) => origin.trim().replace(/\/$/, ""))
       .filter(Boolean),
-    terms_version: configuration.terms_version.trim(),
     terms_url: configuration.terms_url.trim(),
     checkout: {
       ...configuration.checkout,
@@ -206,7 +204,6 @@ export function offerBlockers(configuration: OfferConfiguration): string[] {
     if (policy && policy.maximum_quantity < 1)
       blockers.push(`Allow at least one unit of item ${index + 1}`);
   });
-  if (!configuration.terms_version.trim()) blockers.push("Add a terms version");
   if (!configuration.terms_url.trim().startsWith("https://"))
     blockers.push("Add an HTTPS terms URL");
   return blockers;

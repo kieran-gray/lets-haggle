@@ -228,7 +228,7 @@ Acceptance removes every editing control. The agreement view shows:
 - proposal and agreement versions;
 - items, quantities, exact amounts, total, and cadence;
 - accepted by and accepted at;
-- terms version and shortened hash;
+- offer config version, terms URL, and shortened hash;
 - Checkout preparing, ready, attention, or merchant-managed state.
 
 The Checkout button opens a top-level local Stripe mirror. Copy says that the

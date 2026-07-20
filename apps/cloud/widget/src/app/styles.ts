@@ -65,7 +65,10 @@ export const APP_CSS =
 .lh-button:disabled{cursor:wait;opacity:.55}
 .lh-button[hidden],.lh-actions[hidden]{display:none}
 .lh-submit{min-width:176px;min-height:46px}
-.lh-verification{min-height:20px;display:flex;align-items:center;overflow:hidden;color:var(--lh-success);font-size:9px}
+.lh-verification-row{min-height:20px;display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:9px}
+.lh-verification{min-width:0;overflow:hidden;color:var(--lh-success)}
+.lh-verification-row a{flex-shrink:0;color:var(--lh-muted);font-weight:600}
+.lh-verification-row a:hover{color:var(--lh-primary)}
 .lh-start>.lh-notice{grid-column:1/-1;margin-top:-8px}
 .lh-demo-coach{position:fixed;right:20px;bottom:20px;z-index:3;width:min(360px,calc(100vw - 40px));padding:13px 14px;border:1px solid color-mix(in oklab,var(--lh-secondary) 65%,var(--lh-border));background:var(--lh-text);color:var(--lh-surface);box-shadow:0 16px 42px rgba(20,24,31,.24);font-family:var(--lh-font);font-size:11px;line-height:1.55;opacity:0;pointer-events:none;transform:translateY(6px);transition:opacity .16s cubic-bezier(.23,1,.32,1),transform .16s cubic-bezier(.23,1,.32,1)}
 .lh-demo-coach[data-open="true"]{opacity:1;transform:none}

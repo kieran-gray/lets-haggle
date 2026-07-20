@@ -13,8 +13,8 @@ export default function Field({
   children: ReactNode;
 }) {
   return (
-    <label className="fieldset">
-      <span className="fieldset-legend flex min-h-11 items-center gap-2 text-sm font-medium">
+    <label className="grid gap-1.5 py-1">
+      <span className="flex h-11 items-center justify-between gap-2 text-sm font-medium">
         <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
           <span>{label}</span>
           {requirement && (

@@ -122,7 +122,6 @@ actions.
   "one_time_total": 0,
   "recurring_total": 7900,
   "note": "We do not need the analytics add-on.",
-  "terms_version": "terms_2026_07",
   "created_at": "2026-07-16T12:00:00Z"
 }
 ```
@@ -212,7 +211,7 @@ The full cross-DO and external-effect mapping is in
    session. Never silently edit an agreed deal.
 
 The agreement record contains the full proposal, both participant IDs, timestamps,
-the offer config version, terms version, and a canonical `terms_hash`.
+the offer config version, terms URL, and a canonical `terms_hash`.
 
 ## Merchant agreement access
 

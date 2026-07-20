@@ -214,7 +214,6 @@ describe("Worker", () => {
         },
       ],
       allowed_origins: ["https://shop.example.com"],
-      terms_version: "terms_1",
       terms_url: "https://example.com/terms",
       response_expectation_hours: 24,
     };
@@ -630,7 +629,6 @@ describe("Worker", () => {
         },
       ],
       allowed_origins: ["https://shop.example.com"],
-      terms_version: "terms_1",
       terms_url: "https://example.com/terms",
       response_expectation_hours: 24,
     };
@@ -971,8 +969,10 @@ describe("Worker", () => {
       expect(merchantAgreement).toMatchObject({
         agreement_id: acceptedView.agreement.agreement_id,
         organisation_id: "org_test",
+        offer_config_version: 1,
         session_id: sessionId,
         total: 22_900,
+        terms_url: "https://example.com/terms",
         terms_hash: ownerView.current_proposal.terms_hash,
         checkout_mode: "stripe_hosted",
         stripe_connected_account_id: "acct_catalog_test",

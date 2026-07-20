@@ -216,7 +216,6 @@ export function offerConfiguration(definition, connection, catalog) {
     catalog_snapshot: items.map(({ item }) => item),
     policy: items.map(({ policy }) => policy),
     allowed_origins: [merchant],
-    terms_version: "Northline demo · 2026-07",
     terms_url: `${merchant}/terms`,
     response_expectation_hours: 4,
   };

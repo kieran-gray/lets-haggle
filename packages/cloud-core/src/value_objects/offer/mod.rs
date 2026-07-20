@@ -76,7 +76,6 @@ pub struct OfferConfiguration {
     pub catalog_snapshot: Vec<OfferCatalogItemSnapshot>,
     pub policy: Vec<OfferItemPolicy>,
     pub allowed_origins: Vec<String>,
-    pub terms_version: String,
     pub terms_url: String,
     pub response_expectation_hours: u16,
 }
@@ -106,7 +105,6 @@ pub struct PublicOfferView {
     pub checkout_mode: OfferCheckoutMode,
     pub items: Vec<PublicOfferItem>,
     pub baseline_total: i64,
-    pub terms_version: String,
     pub terms_url: String,
     pub response_expectation_hours: u16,
 }

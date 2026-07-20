@@ -59,7 +59,6 @@ const offer = {
     },
   ],
   baseline_total: 1000000,
-  terms_version: "2026-07",
   terms_url: "/demo-terms",
   response_expectation_hours: 4,
 };
@@ -96,7 +95,6 @@ function proposal(version, proposer, items, note) {
       0,
     ),
     note,
-    terms_version: offer.terms_version,
     terms_hash: `sha256:demo-terms-${version}`,
     created_at: now(),
   };

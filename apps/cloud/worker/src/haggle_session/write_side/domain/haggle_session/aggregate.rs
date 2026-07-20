@@ -772,7 +772,7 @@ fn proposal(
         &initialization.offer_id,
         initialization.offer_config_version,
         proposal_version,
-        &initialization.public_offer.terms_version,
+        &initialization.public_offer.terms_url,
         &items,
         total,
     )?;
@@ -786,7 +786,6 @@ fn proposal(
         items,
         total,
         note,
-        terms_version: initialization.public_offer.terms_version.clone(),
         terms_hash,
         created_at,
     })
@@ -796,7 +795,7 @@ fn hash_terms(
     offer_id: &str,
     offer_config_version: u64,
     proposal_version: u64,
-    terms_version: &str,
+    terms_url: &str,
     items: &[ProposalItem],
     total: i64,
 ) -> Result<String, HaggleSessionError> {
@@ -804,7 +803,7 @@ fn hash_terms(
         offer_id,
         offer_config_version,
         proposal_version,
-        terms_version,
+        terms_url,
         items,
         total,
     ))

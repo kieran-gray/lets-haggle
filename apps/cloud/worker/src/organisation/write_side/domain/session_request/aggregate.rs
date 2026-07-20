@@ -203,7 +203,6 @@ mod tests {
             catalog_snapshot: Vec::new(),
             policy: Vec::new(),
             allowed_origins: vec!["https://shop.example.com".into()],
-            terms_version: "terms_1".into(),
             terms_url: "https://example.com/terms".into(),
             response_expectation_hours: 24,
         };
@@ -231,7 +230,6 @@ mod tests {
                 checkout_mode: OfferCheckoutMode::MerchantManaged,
                 items: Vec::new(),
                 baseline_total: 0,
-                terms_version: "terms_1".into(),
                 terms_url: "https://example.com/terms".into(),
                 response_expectation_hours: 24,
             },

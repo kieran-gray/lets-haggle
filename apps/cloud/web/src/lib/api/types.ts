@@ -114,7 +114,6 @@ export interface OfferConfiguration {
   catalog_snapshot: OfferCatalogItemSnapshot[];
   policy: OfferItemPolicy[];
   allowed_origins: string[];
-  terms_version: string;
   terms_url: string;
   response_expectation_hours: number;
 }
@@ -167,7 +166,6 @@ export interface HaggleProposal {
   items: HaggleProposalItem[];
   total: number;
   note?: string | null;
-  terms_version: string;
   terms_hash: string;
   created_at: string;
 }

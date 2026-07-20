@@ -74,10 +74,6 @@ export function createEntryView(opts: EntryViewOptions): HTMLElement {
   termsLink.target = "_blank";
   termsLink.rel = "noopener noreferrer";
   termsLink.textContent = "View terms";
-  termsLink.setAttribute(
-    "aria-label",
-    `View terms version ${opts.offer.terms_version}`,
-  );
   packageCard.append(
     summary,
     scopeGroup(
@@ -121,13 +117,20 @@ export function createEntryView(opts: EntryViewOptions): HTMLElement {
   email.required = true;
   email.placeholder = "you@company.com";
   if (opts.localDemo) email.value = "judge@northline.demo";
+  const verificationRow = el("div", "lh-verification-row");
   const verification = el("div", "lh-verification");
   if (opts.localDemo) verification.textContent = "Local verification ready";
+  const turnstileNotice = el("a");
+  turnstileNotice.href = "https://www.cloudflare.com/turnstile-privacy-policy/";
+  turnstileNotice.target = "_blank";
+  turnstileNotice.rel = "noopener noreferrer";
+  turnstileNotice.textContent = "Protected by Turnstile";
+  verificationRow.append(verification, turnstileNotice);
   const submit = button("Start private haggle", "primary");
   submit.type = "submit";
   submit.classList.add("lh-submit");
   emailRow.append(email, submit);
-  formFields.append(label, emailRow, verification);
+  formFields.append(label, emailRow, verificationRow);
   form.append(formCopyGroup, formFields);
   const gate = opts.sitekey
     ? createTurnstileGate(verification, opts.sitekey, "haggle-session")

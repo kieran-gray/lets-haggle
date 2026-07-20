@@ -193,27 +193,6 @@ export default function CustomerAccessStage({
             </div>
           </section>
         )}
-
-        <div className="border-base-300 border-t pt-5">
-          <Field
-            label="Terms version"
-            requirement="required"
-            info="This identifies the exact terms accepted with a proposal. Change it when the linked terms change."
-          >
-            <input
-              className="input input-bordered bg-base-200/60 w-full max-w-sm font-mono text-xs"
-              value={configuration.terms_version}
-              required
-              onChange={(event) =>
-                change({
-                  ...configuration,
-                  terms_version: event.target.value,
-                })
-              }
-              placeholder="terms_2026_07"
-            />
-          </Field>
-        </div>
       </div>
     </>
   );
