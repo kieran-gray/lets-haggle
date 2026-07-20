@@ -1,7 +1,11 @@
 import type { OwnerHaggleInboxRow } from "@/lib/api";
 
 export type InboxFilter =
-  "owner" | "attention" | "waiting" | "agreed" | "closed";
+  | "owner"
+  | "attention"
+  | "waiting"
+  | "agreed"
+  | "closed";
 
 export function inFilter(row: OwnerHaggleInboxRow, filter: InboxFilter) {
   if (filter === "owner")

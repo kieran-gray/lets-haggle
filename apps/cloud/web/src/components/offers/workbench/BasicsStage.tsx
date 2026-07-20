@@ -61,22 +61,28 @@ export default function BasicsStage({
       />
       <div className="space-y-7 p-5 sm:p-7">
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Offer name">
+          <Field label="Offer name" requirement="required">
             <input
               className="input input-bordered bg-base-200/60 w-full"
               value={configuration.name}
               maxLength={120}
+              required
               onChange={(event) =>
                 change({ ...configuration, name: event.target.value })
               }
               placeholder="Annual platform package"
             />
           </Field>
-          <Field label="Merchant name">
+          <Field
+            label="Merchant name"
+            requirement="required"
+            info="Customers see this name throughout the negotiation. It is filled from your Organisation, but you can change it for this offer."
+          >
             <input
               className="input input-bordered bg-base-200/60 w-full"
               value={configuration.merchant_display_name}
               maxLength={120}
+              required
               onChange={(event) =>
                 change({
                   ...configuration,

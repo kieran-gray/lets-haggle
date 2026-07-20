@@ -14,7 +14,8 @@ hosts the Organisation and HaggleSession Durable Objects.
 
 ## Rules
 
-- Organisation owns Organisation, Offer, and SessionRequest aggregates.
+- Organisation owns Offer, SessionRequest, StripeConnection, and StripeCatalog
+  aggregates. Clerk remains the owner identity authority.
 - HaggleSession owns negotiation state, proposal history, agreement, notification,
   and Checkout handoff state.
 - Aggregates emit events. Projectors build read models. External work is dispatched

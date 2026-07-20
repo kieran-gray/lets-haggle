@@ -1,6 +1,7 @@
 use lets_haggle_cloud_core::{
     CustomerHaggleView, EditableItemConstraint, HaggleLifecycle, MerchantAgreementItem,
-    MerchantAgreementView, OwnerHaggleView, ParticipantRole, SessionAllowedActions,
+    MerchantAgreementView, OwnerEditableItemConstraint, OwnerHaggleView, ParticipantRole,
+    SessionAllowedActions,
 };
 use lets_haggle_workers_shared::User;
 use serde_json::Value;
@@ -41,6 +42,14 @@ pub fn customer_view(session: &HaggleSession) -> CustomerHaggleView {
                 customer_can_remove: item.customer_can_remove,
                 customer_can_change_quantity: item.customer_can_change_quantity,
                 customer_can_suggest_unit_amount: item.customer_can_suggest_unit_amount,
+                unit_amount_increment: snapshot
+                    .initialization
+                    .private_offer_configuration
+                    .policy
+                    .iter()
+                    .find(|policy| policy.item_id == item.item_id)
+                    .map(|policy| policy.unit_amount_increment)
+                    .unwrap_or(1),
             })
             .collect(),
         allowed_actions: allowed_actions(&snapshot, ParticipantRole::Customer),
@@ -72,6 +81,20 @@ pub fn owner_view(session: &HaggleSession) -> OwnerHaggleView {
         current_proposal: snapshot.current_proposal.clone(),
         offer_items: snapshot.initialization.public_offer.items.clone(),
         proposal_ledger: snapshot.proposal_ledger,
+        editable_constraints: snapshot
+            .initialization
+            .private_offer_configuration
+            .policy
+            .iter()
+            .map(|policy| OwnerEditableItemConstraint {
+                item_id: policy.item_id.clone(),
+                minimum_quantity: policy.minimum_quantity,
+                maximum_quantity: policy.maximum_quantity,
+                minimum_unit_amount: policy.minimum_unit_amount,
+                maximum_unit_amount: policy.maximum_unit_amount,
+                unit_amount_increment: policy.unit_amount_increment,
+            })
+            .collect(),
         allowed_actions,
         agreement: snapshot.agreement,
         checkout: snapshot.checkout,

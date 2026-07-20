@@ -65,11 +65,48 @@ impl SessionRequestCommandProcessor {
                 validate_session_id(&session_id)?;
                 let aggregate_id = session_request_aggregate_id(&session_id);
                 if let Some(existing) = self.repository.load(&aggregate_id.to_string())? {
-                    if existing.request_id() != request_id
-                        || existing.initialization().session_id != session_id
+                    if !existing
+                        .initialization()
+                        .private_offer_configuration
+                        .allowed_origins
+                        .iter()
+                        .any(|allowed| allowed == &origin)
                     {
-                        return Err(AppError::BadRequest(
-                            "Session request already exists with different input".to_string(),
+                        return Err(AppError::Forbidden(
+                            "This origin is not allowed for the offer".to_string(),
+                        ));
+                    }
+                    let mut retry = existing.initialization().clone();
+                    retry.session_id.clone_from(&session_id);
+                    retry.organisation_id.clone_from(&organisation_id);
+                    retry.offer_id.clone_from(&offer_id);
+                    retry.offer_config_version = expected_config_version;
+                    retry
+                        .customer_participant_id
+                        .clone_from(&customer_participant_id);
+                    retry
+                        .customer_contact_email_ciphertext
+                        .clone_from(&customer_contact_email_ciphertext);
+                    retry
+                        .customer_contact_display
+                        .clone_from(&customer_contact_display);
+                    retry.customer_email_hmac.clone_from(&customer_email_hmac);
+                    retry
+                        .customer_resume_secret_ciphertext
+                        .clone_from(&customer_resume_secret_ciphertext);
+                    retry
+                        .customer_resume_secret_hash
+                        .clone_from(&customer_resume_secret_hash);
+                    let retry_command = SessionRequestDomainCommand::Request {
+                        aggregate_id,
+                        request_id,
+                        initialization: Box::new(retry),
+                    };
+                    let retry_events =
+                        SessionRequest::handle_command(Some(&existing), retry_command)?;
+                    if !retry_events.is_empty() {
+                        return Err(AppError::Internal(
+                            "Session request retry emitted an unexpected event".to_string(),
                         ));
                     }
                     return Ok(SessionRequestResult {

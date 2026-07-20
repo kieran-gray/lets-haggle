@@ -106,7 +106,7 @@ export function mount(opts: MountOptions): WidgetApi {
     };
     if (!response.ok)
       throw new Error(
-        result.message ?? "The haggle changed. Reload and try again",
+        result.message ?? "The haggle could not be updated. Please try again",
       );
     session = result;
     resetDraft();

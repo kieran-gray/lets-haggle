@@ -62,6 +62,7 @@ export interface CustomerSession {
   current_proposal: Proposal;
   offer_items: PublicOfferItem[];
   proposal_ledger: Proposal[];
+  editable_constraints: EditableItemConstraint[];
   allowed_actions: {
     make_counterproposal: boolean;
     accept_proposal: boolean;
@@ -86,11 +87,21 @@ export interface CustomerSession {
   response_expectation_hours: number;
 }
 
+export interface EditableItemConstraint {
+  item_id: string;
+  customer_can_remove: boolean;
+  customer_can_change_quantity: boolean;
+  customer_can_suggest_unit_amount: boolean;
+  unit_amount_increment: number;
+}
+
 export interface DraftItem {
   offer: PublicOfferItem;
   included: boolean;
   quantity: number;
   unitAmount: number;
+  startingUnitAmount: number;
+  unitAmountIncrement: number;
 }
 
 interface CommandContext {

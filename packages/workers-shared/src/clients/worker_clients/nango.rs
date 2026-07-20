@@ -72,10 +72,10 @@ pub struct WorkerNangoClient {
 
 impl WorkerNangoClient {
     pub fn new(secret_key: String) -> Self {
-        Self::with_base_url(secret_key, "https://api.nango.dev".to_string())
+        Self::with_base_url(secret_key, "https://api.nango.dev")
     }
 
-    pub fn with_base_url(secret_key: String, api_base_url: String) -> Self {
+    pub fn with_base_url(secret_key: String, api_base_url: &str) -> Self {
         Self {
             secret_key,
             api_base_url: api_base_url.trim_end_matches('/').to_string(),

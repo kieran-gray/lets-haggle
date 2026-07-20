@@ -121,8 +121,7 @@ impl From<&StripeCatalogReadModel> for StripeCatalogSummary {
                                 price.recurring_interval_count,
                             ),
                             ("one_time", None, None)
-                                | ("recurring", Some("month"), Some(1))
-                                | ("recurring", Some("year"), Some(1))
+                                | ("recurring", Some("month" | "year"), Some(1))
                         )
                 })
                 .count(),

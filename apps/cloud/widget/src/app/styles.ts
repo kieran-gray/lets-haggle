@@ -92,12 +92,18 @@ export const APP_CSS =
 .lh-draft{margin-top:14px;padding:16px;border:1px solid var(--lh-border);background:var(--lh-surface-2)}
 .lh-draft h2{margin:0 0 3px;font-size:15px}
 .lh-draft>p{margin:0 0 12px;color:var(--lh-muted);font-size:10px}
-.lh-draft-row{display:grid;grid-template-columns:28px minmax(0,1fr) 94px 124px;align-items:center;gap:9px;padding:9px 0;border-top:1px solid var(--lh-border)}
+.lh-draft-row{display:grid;grid-template-columns:28px minmax(0,1fr) 94px 156px;align-items:start;gap:9px;padding:9px 0;border-top:1px solid var(--lh-border)}
 .lh-draft-row strong,.lh-draft-row small{display:block}
 .lh-draft-row small{margin-top:2px;color:var(--lh-muted);font-size:9px}
-.lh-check{width:18px;height:18px;accent-color:var(--lh-primary)}
+.lh-draft-row>div:nth-child(2){padding-top:15px}
+.lh-check{width:18px;height:18px;margin-top:25px;accent-color:var(--lh-primary)}
 .lh-draft-control span{display:block;margin-bottom:3px;color:var(--lh-muted);font-size:8px;letter-spacing:.08em;text-transform:uppercase}
 .lh-number{width:100%;min-height:38px;border:1px solid var(--lh-border);border-radius:var(--lh-radius);padding:6px 7px;background:var(--lh-surface);color:var(--lh-text);font:inherit;font-variant-numeric:tabular-nums}
+.lh-draft-reference{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:4px}
+.lh-draft-reference small{min-width:0;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lh-reset{all:unset;box-sizing:border-box;cursor:pointer;color:var(--lh-primary);font-size:9px;font-weight:700}
+.lh-reset:hover{text-decoration:underline}
+.lh-reset[hidden]{display:none}
 .lh-draft-total{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:12px;padding-top:12px;border-top:1px solid var(--lh-border)}
 .lh-draft-total span{color:var(--lh-muted);font-size:9px;letter-spacing:.1em;text-transform:uppercase}
 .lh-draft-total strong{font-size:20px;font-variant-numeric:tabular-nums}
@@ -106,7 +112,7 @@ export const APP_CSS =
 .lh-history ol{margin:0;padding:0;list-style:none}
 .lh-history li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--lh-border);font-size:10px}
 .lh-button:active{transform:scale(.97)}
-.lh-button:focus-visible,.lh-close:focus-visible,.lh-input:focus-visible,.lh-number:focus-visible,.lh-check:focus-visible{outline:2px solid var(--lh-primary);outline-offset:2px}
+.lh-button:focus-visible,.lh-close:focus-visible,.lh-input:focus-visible,.lh-number:focus-visible,.lh-check:focus-visible,.lh-reset:focus-visible{outline:2px solid var(--lh-primary);outline-offset:2px}
 @media(min-width:701px) and (max-height:680px){.lh-panel{width:min(960px,calc(100vw - 32px))}.lh-body{padding:18px 20px 20px}.lh-heading{font-size:26px}.lh-lede{margin-top:5px;font-size:11px}.lh-entry{grid-template-columns:minmax(0,1.45fr) minmax(290px,.75fr);gap:14px;margin-top:14px;align-items:start}.lh-summary{padding:13px 16px}.lh-total{font-size:30px}.lh-scope-group{padding:0 14px}.lh-scope-heading{padding:9px 0 6px}.lh-item{gap:14px;padding:8px 0}.lh-item strong{font-size:12px}.lh-item small{font-size:9px}.lh-item-value{font-size:12px}.lh-entry-meta{padding:8px 14px}.lh-start{grid-template-columns:1fr;gap:14px;padding:18px}.lh-start h2{font-size:17px}.lh-email-row{grid-template-columns:1fr}.lh-submit{width:100%}}
 @media(max-width:700px){.lh-panel{inset:8px;width:auto;max-height:none;transform:translateY(8px)}.lh-panel[data-open="true"]{transform:none}.lh-body{padding:18px 16px 20px}.lh-entry-meta{display:block}.lh-entry-meta a{display:block;margin-top:5px}.lh-start{grid-template-columns:1fr;gap:16px;padding:16px}.lh-start-copy p{max-width:none}.lh-spine{grid-template-columns:1fr;grid-template-rows:auto 36px auto}.lh-center{grid-template-rows:none;grid-template-columns:1fr auto 1fr}.lh-center span{width:100%;height:1px}.lh-handoff{grid-template-columns:1fr}.lh-handoff .lh-button{width:100%}.lh-draft-row{grid-template-columns:26px minmax(0,1fr) 74px}.lh-draft-row .lh-draft-control:last-child{grid-column:2/4}.lh-session-head{display:block}.lh-session-head .lh-badge{display:inline-block;margin-top:8px}.lh-actions{display:grid}.lh-actions .lh-button{width:100%}.lh-demo-coach{right:12px;bottom:12px;width:calc(100vw - 24px)}}
 @media(max-width:480px){.lh-summary{align-items:flex-start;padding:16px}.lh-summary-note{padding-top:3px}.lh-total{font-size:30px}.lh-scope-group{padding:0 16px}.lh-item{gap:12px}.lh-item small{font-size:10px}.lh-entry-meta{padding:10px 16px}.lh-email-row{grid-template-columns:1fr}.lh-submit{width:100%}}

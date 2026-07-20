@@ -18,6 +18,7 @@ pub enum AppError {
     BadRequest(String),
     Forbidden(String),
     NotFound(String),
+    Conflict(String),
     Gone(String),
     Internal(String),
 }
@@ -28,6 +29,7 @@ impl Display for AppError {
             Self::BadRequest(message)
             | Self::Forbidden(message)
             | Self::NotFound(message)
+            | Self::Conflict(message)
             | Self::Gone(message)
             | Self::Internal(message) => write!(formatter, "{message}"),
         }
@@ -43,6 +45,7 @@ impl From<AppError> for worker::Response {
             AppError::BadRequest(message) => (message.as_str(), 400),
             AppError::Forbidden(message) => (message.as_str(), 403),
             AppError::NotFound(message) => (message.as_str(), 404),
+            AppError::Conflict(message) => (message.as_str(), 409),
             AppError::Gone(message) => (message.as_str(), 410),
             AppError::Internal(message) => {
                 error!(%message, "Internal organisation error");
@@ -72,7 +75,17 @@ macro_rules! domain_error {
     };
 }
 
-domain_error!(OfferDomainError, OfferDomainError::NotFound);
+impl From<OfferDomainError> for AppError {
+    fn from(error: OfferDomainError) -> Self {
+        match error {
+            OfferDomainError::NotFound => Self::NotFound(error.to_string()),
+            OfferDomainError::VersionConflict => Self::Conflict(error.to_string()),
+            OfferDomainError::AlreadyExists | OfferDomainError::InvalidCommand(_) => {
+                Self::BadRequest(error.to_string())
+            }
+        }
+    }
+}
 domain_error!(
     SessionRequestDomainError,
     SessionRequestDomainError::NotFound
@@ -92,5 +105,18 @@ impl From<serde_json::Error> for AppError {
 impl From<anyhow::Error> for AppError {
     fn from(error: anyhow::Error) -> Self {
         Self::Internal(format!("{error:#}"))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn offer_version_conflicts_map_to_http_conflicts() {
+        assert!(matches!(
+            AppError::from(OfferDomainError::VersionConflict),
+            AppError::Conflict(_)
+        ));
     }
 }

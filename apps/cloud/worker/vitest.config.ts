@@ -12,7 +12,7 @@ export default defineWorkersConfig({
             ALLOWED_ORIGINS:
               "http://localhost:5173,http://localhost:5174,http://localhost:5175",
             DEFAULT_BATCH_SIZE: "10000",
-            HAGGLE_GATEWAY_SECRET: "changeme",
+            HAGGLE_GATEWAY_SECRET: "test-gateway-secret-32-bytes-long",
             NANGO_SECRET_KEY: "nango_test_secret",
             NANGO_WEBHOOK_SECRET: "nango_test_webhook_secret",
             NANGO_STRIPE_LIVE_INTEGRATION_ID:

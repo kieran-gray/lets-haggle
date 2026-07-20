@@ -158,11 +158,12 @@ export default function PackageStage({
                   />
                 ) : (
                   <>
-                    <Field label="Item name">
+                    <Field label="Item name" requirement="required">
                       <input
                         className="input input-bordered bg-base-200/60 w-full"
                         value={item.name}
                         maxLength={160}
+                        required
                         onChange={(event) =>
                           updateItem(index, { name: event.target.value })
                         }
@@ -339,11 +340,12 @@ function StripeCatalogSelection({
 
   return (
     <div className="border-base-300 bg-base-100 grid gap-3 border p-3 sm:col-span-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
-      <Field label="Stripe Product and Price">
+      <Field label="Stripe Product and Price" requirement="required">
         <select
           className="select select-bordered bg-base-200/60 w-full"
           value={selectedCatalogPriceId ?? ""}
           disabled={!connection || !catalog || !prices.length}
+          required
           onChange={(event) => {
             const price = prices.find(
               (candidate) => candidate.catalog_price_id === event.target.value,

@@ -18,7 +18,7 @@
     ],
   },
   "vars": {
-    "HAGGLE_GATEWAY_SECRET": "local-demo-gateway-secret",
+    "HAGGLE_GATEWAY_SECRET": "local-demo-gateway-secret-32-bytes",
     "HAGGLE_TOKEN_SECRET": "local-demo-participant-token-secret",
     "HAGGLE_CONTACT_ENCRYPTION_SECRET": "local-demo-contact-encryption-secret",
     "CLOUDFLARE_SITEVERIFY_URL": "http://127.0.0.1:8790/turnstile/siteverify",

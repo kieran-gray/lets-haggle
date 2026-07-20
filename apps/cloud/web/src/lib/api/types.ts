@@ -192,6 +192,15 @@ export interface OwnerHaggleInbox {
   rows: OwnerHaggleInboxRow[];
 }
 
+export interface OwnerEditableItemConstraint {
+  item_id: string;
+  minimum_quantity: number;
+  maximum_quantity: number;
+  minimum_unit_amount: number;
+  maximum_unit_amount: number;
+  unit_amount_increment: number;
+}
+
 export interface OwnerHaggle {
   session_id: string;
   session_version: number;
@@ -215,6 +224,7 @@ export interface OwnerHaggle {
     customer_can_suggest_unit_amount: boolean;
   }>;
   proposal_ledger: HaggleProposal[];
+  editable_constraints: OwnerEditableItemConstraint[];
   allowed_actions: {
     make_counterproposal: boolean;
     accept_proposal: boolean;

@@ -98,7 +98,9 @@ interface StripeNangoSession {
 }
 
 type StripeNangoAbortReason =
-  "window_closed" | "popup_blocked" | "authorization_failed";
+  | "window_closed"
+  | "popup_blocked"
+  | "authorization_failed";
 
 async function postStripeNango<T>(
   action: "session" | "reconnect" | "abort",

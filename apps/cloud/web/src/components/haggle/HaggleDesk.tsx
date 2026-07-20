@@ -6,6 +6,7 @@ import { haggleQueries } from "@/lib/query/queries";
 import { toast } from "@/lib/toast/store";
 import ProposalTray from "./desk/ProposalTray";
 import {
+  constrainUnitAmount,
   draftDiffersFromProposal,
   draftFor,
   type HaggleDraft,
@@ -292,11 +293,11 @@ export default function HaggleDesk({
             {draft.map((item, index) => (
               <div
                 key={item.item_id}
-                className="border-base-300 grid gap-3 border-b py-3 last:border-b-0 sm:grid-cols-[2rem_minmax(0,1fr)_7rem_9rem] sm:items-center"
+                className="border-base-300 grid gap-3 border-b py-3 last:border-b-0 sm:grid-cols-[2rem_minmax(0,1fr)_7rem_12rem] sm:items-start"
               >
                 <input
                   type="checkbox"
-                  className="checkbox checkbox-sm checkbox-primary"
+                  className="checkbox checkbox-sm checkbox-primary sm:mt-7"
                   checked={item.included}
                   disabled={item.required}
                   aria-label={`Include ${item.name}`}
@@ -308,7 +309,10 @@ export default function HaggleDesk({
                               ...candidate,
                               included: event.target.checked,
                               quantity: event.target.checked
-                                ? Math.max(1, candidate.quantity)
+                                ? Math.max(
+                                    candidate.minimum_quantity,
+                                    candidate.quantity,
+                                  )
                                 : candidate.quantity,
                             }
                           : candidate,
@@ -316,7 +320,7 @@ export default function HaggleDesk({
                     )
                   }
                 />
-                <div>
+                <div className="sm:pt-6">
                   <p className="text-xs font-medium">{item.name}</p>
                   <p className="text-base-content/40 mt-1 text-[10px] uppercase">
                     {item.required ? "Required" : "Optional"}
@@ -328,48 +332,27 @@ export default function HaggleDesk({
                   </span>
                   <input
                     type="number"
-                    min="1"
+                    min={item.minimum_quantity}
+                    max={item.maximum_quantity}
+                    step="1"
                     className="input input-bordered input-sm bg-base-200/60 mt-1 w-full font-mono disabled:cursor-not-allowed disabled:opacity-45"
                     value={item.quantity}
-                    disabled={!item.included}
-                    onChange={(event) =>
-                      setDraft((current) =>
-                        current.map((candidate, candidateIndex) =>
-                          candidateIndex === index
-                            ? {
-                                ...candidate,
-                                quantity: Math.max(
-                                  1,
-                                  Number(event.target.value) || 1,
-                                ),
-                              }
-                            : candidate,
-                        ),
-                      )
+                    disabled={
+                      !item.included ||
+                      item.minimum_quantity === item.maximum_quantity
                     }
-                  />
-                </label>
-                <label>
-                  <span className="text-base-content/55 block text-[10px] tracking-[0.1em] uppercase">
-                    Unit price
-                  </span>
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    className="input input-bordered input-sm bg-base-200/60 mt-1 w-full font-mono disabled:cursor-not-allowed disabled:opacity-45"
-                    value={(item.unit_amount / 100).toFixed(2)}
-                    disabled={!item.included}
                     onChange={(event) =>
                       setDraft((current) =>
                         current.map((candidate, candidateIndex) =>
                           candidateIndex === index
                             ? {
                                 ...candidate,
-                                unit_amount: Math.max(
-                                  0,
-                                  Math.round(
-                                    (Number(event.target.value) || 0) * 100,
+                                quantity: Math.min(
+                                  candidate.maximum_quantity,
+                                  Math.max(
+                                    candidate.minimum_quantity,
+                                    Number(event.target.value) ||
+                                      candidate.minimum_quantity,
                                   ),
                                 ),
                               }
@@ -379,6 +362,103 @@ export default function HaggleDesk({
                     }
                   />
                 </label>
+                <div>
+                  <label htmlFor={`owner-unit-amount-${index}`}>
+                    <span className="text-base-content/55 block text-[10px] tracking-[0.1em] uppercase">
+                      Unit price ·{" "}
+                      {formatHaggleMoney(
+                        item.unit_amount_increment,
+                        session.current_proposal.currency,
+                      )}{" "}
+                      steps
+                    </span>
+                    <input
+                      id={`owner-unit-amount-${index}`}
+                      type="number"
+                      min={(item.minimum_unit_amount / 100).toFixed(2)}
+                      max={(item.maximum_unit_amount / 100).toFixed(2)}
+                      step={(item.unit_amount_increment / 100).toFixed(2)}
+                      className="input input-bordered input-sm bg-base-200/60 mt-1 w-full font-mono disabled:cursor-not-allowed disabled:opacity-45"
+                      value={(item.unit_amount / 100).toFixed(2)}
+                      disabled={
+                        !item.included ||
+                        item.minimum_unit_amount === item.maximum_unit_amount
+                      }
+                      onChange={(event) =>
+                        setDraft((current) =>
+                          current.map((candidate, candidateIndex) =>
+                            candidateIndex === index
+                              ? {
+                                  ...candidate,
+                                  unit_amount: Math.min(
+                                    candidate.maximum_unit_amount,
+                                    Math.max(
+                                      candidate.minimum_unit_amount,
+                                      Math.round(
+                                        (Number(event.target.value) || 0) * 100,
+                                      ),
+                                    ),
+                                  ),
+                                }
+                              : candidate,
+                          ),
+                        )
+                      }
+                      onBlur={() =>
+                        setDraft((current) =>
+                          current.map((candidate, candidateIndex) =>
+                            candidateIndex === index
+                              ? {
+                                  ...candidate,
+                                  unit_amount: constrainUnitAmount(
+                                    candidate.unit_amount,
+                                    candidate.minimum_unit_amount,
+                                    candidate.maximum_unit_amount,
+                                    candidate.unit_amount_increment,
+                                  ),
+                                }
+                              : candidate,
+                          ),
+                        )
+                      }
+                    />
+                  </label>
+                  <div className="mt-1 flex min-h-4 items-center justify-between gap-2">
+                    <span className="text-base-content/45 truncate text-[10px]">
+                      Started at{" "}
+                      {formatHaggleMoney(
+                        item.starting_unit_amount,
+                        session.current_proposal.currency,
+                      )}
+                    </span>
+                    {item.included &&
+                      item.unit_amount !== item.starting_unit_amount && (
+                        <button
+                          type="button"
+                          className="text-primary focus-visible:outline-primary cursor-pointer text-[10px] font-semibold hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+                          aria-label={`Reset ${item.name} unit price to ${formatHaggleMoney(
+                            item.starting_unit_amount,
+                            session.current_proposal.currency,
+                          )}`}
+                          onClick={() =>
+                            setDraft((current) =>
+                              current.map((candidate, candidateIndex) =>
+                                candidateIndex === index
+                                  ? {
+                                      ...candidate,
+                                      unit_amount:
+                                        candidate.starting_unit_amount,
+                                    }
+                                  : candidate,
+                              ),
+                            )
+                          }
+                        >
+                          Reset
+                        </button>
+                      )}
+                  </div>
+                </div>
               </div>
             ))}
           </div>
@@ -422,14 +502,31 @@ export default function HaggleDesk({
                   type="button"
                   className="btn btn-primary btn-sm min-w-56"
                   disabled={working}
-                  onClick={() =>
+                  onClick={() => {
+                    const constrainedDraft = draft.map((item) => ({
+                      ...item,
+                      unit_amount: constrainUnitAmount(
+                        item.unit_amount,
+                        item.minimum_unit_amount,
+                        item.maximum_unit_amount,
+                        item.unit_amount_increment,
+                      ),
+                    }));
+                    setDraft(constrainedDraft);
+                    if (
+                      !draftDiffersFromProposal(
+                        constrainedDraft,
+                        session.current_proposal,
+                      )
+                    )
+                      return;
                     void run(
                       "MakeCounterProposal",
                       {
                         based_on_proposal_version:
                           session.current_proposal.proposal_version,
                         proposal: {
-                          items: draft.map((item) => ({
+                          items: constrainedDraft.map((item) => ({
                             item_id: item.item_id,
                             included: item.included,
                             quantity: item.quantity,
@@ -439,8 +536,8 @@ export default function HaggleDesk({
                         },
                       },
                       "Counteroffer sent",
-                    )
-                  }
+                    );
+                  }}
                 >
                   Offer{" "}
                   {formatHaggleMoney(

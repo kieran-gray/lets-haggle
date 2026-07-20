@@ -1,8 +1,6 @@
 use std::error::Error;
 
-use serde::{Serialize, de::DeserializeOwned};
-
-pub trait Aggregate: Sized + Clone + Serialize + DeserializeOwned {
+pub trait Aggregate: Sized + Clone {
     const AGGREGATE_TYPE: &'static str;
 
     type Event: Clone;

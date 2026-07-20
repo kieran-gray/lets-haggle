@@ -92,7 +92,7 @@ pub async fn consume(
         config.secret_key.clone(),
         binding.provider_config_key,
         binding.nango_connection_id,
-        config.api_base_url.clone(),
+        &config.api_base_url,
     );
     match stripe.create_checkout(&request).await {
         Ok(session) => {

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { sign } from "./server/crypto";
 import worker from "./worker";
 
 const ORIGIN = "https://merchant.example";
@@ -257,6 +258,56 @@ describe("haggle bootstrap and entry", () => {
     ]) {
       expect(commands[1][field]).toBe(commands[0][field]);
     }
+  });
+});
+
+describe("participant command proxy", () => {
+  it("returns the control-plane validation reason as JSON", async () => {
+    const control = vi.fn(
+      async () =>
+        new Response("A proposal amount is outside the allowed range", {
+          status: 400,
+        }),
+    );
+    const { env } = makeEnv(control);
+    const participantToken = await sign(
+      {
+        session_id: SESSION_ID,
+        organisation_id: "org_1",
+        participant_id: "cus_1",
+        role: "customer",
+        token_version: 1,
+        expires_at: Math.floor(Date.now() / 1000) + 60,
+      },
+      env.HAGGLE_TOKEN_SECRET,
+    );
+    const response = await worker.fetch(
+      request(`/v1/haggles/${SESSION_ID}/command`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${participantToken}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          type: "MakeCounterProposal",
+          payload: {
+            organisation_id: "",
+            session_id: SESSION_ID,
+            command_id: "counter_1",
+            expected_session_version: 1,
+            based_on_proposal_version: 1,
+            proposal: { items: [], note: null },
+          },
+        }),
+      }),
+      env as never,
+    );
+
+    expect(response.status).toBe(400);
+    expect(response.headers.get("Content-Type")).toContain("application/json");
+    await expect(response.json()).resolves.toEqual({
+      message: "A proposal amount is outside the allowed range",
+    });
   });
 });
 

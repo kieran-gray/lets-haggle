@@ -47,7 +47,7 @@ pub struct MerchantAgreementKey {
 impl ConfigTrait<Config> for Config {
     fn from_env(env: &Env) -> Result<Self, SetupError> {
         let allowed_origins = Self::parse_csv(env, "ALLOWED_ORIGINS")?;
-        let haggle_gateway_secret = secret_or_var(env, "HAGGLE_GATEWAY_SECRET")?;
+        let haggle_gateway_secret = secret_or_var_with_minimum(env, "HAGGLE_GATEWAY_SECRET", 32)?;
         let merchant_agreement_keys_value =
             optional_secret_or_var(env, "HAGGLE_MERCHANT_AGREEMENT_KEYS");
         let merchant_agreement_keys =
@@ -71,10 +71,29 @@ impl ConfigTrait<Config> for Config {
 }
 
 fn secret_or_var(env: &Env, name: &str) -> Result<String, SetupError> {
-    env.secret(name)
+    secret_or_var_with_minimum(env, name, 1)
+}
+
+fn secret_or_var_with_minimum(
+    env: &Env,
+    name: &str,
+    minimum_bytes: usize,
+) -> Result<String, SetupError> {
+    let value = env
+        .secret(name)
         .map(|value| value.to_string())
         .or_else(|_| env.var(name).map(|value| value.to_string()))
-        .map_err(|error| SetupError::MissingVariable(format!("{name}: {error}")))
+        .map_err(|error| SetupError::MissingVariable(format!("{name}: {error}")))?;
+    validate_secret(name, value, minimum_bytes)
+}
+
+fn validate_secret(name: &str, value: String, minimum_bytes: usize) -> Result<String, SetupError> {
+    if value.trim().is_empty() || value.len() < minimum_bytes {
+        return Err(SetupError::InvalidVariable(format!(
+            "{name} must contain at least {minimum_bytes} bytes"
+        )));
+    }
+    Ok(value)
 }
 
 fn optional_secret_or_var(env: &Env, name: &str) -> Option<String> {
@@ -173,7 +192,18 @@ fn service_base_url(env: &Env, name: &str, default: &str) -> Result<String, Setu
 
 #[cfg(test)]
 mod tests {
-    use super::parse_merchant_agreement_keys;
+    use super::{parse_merchant_agreement_keys, validate_secret};
+
+    #[test]
+    fn required_secrets_reject_empty_and_short_values() {
+        assert!(validate_secret("SECRET", String::new(), 1).is_err());
+        assert!(validate_secret("SECRET", "   ".to_string(), 1).is_err());
+        assert!(validate_secret("SECRET", "too-short".to_string(), 32).is_err());
+        assert_eq!(
+            validate_secret("SECRET", "x".repeat(32), 32).unwrap(),
+            "x".repeat(32)
+        );
+    }
 
     #[test]
     fn merchant_agreement_keys_are_optional() {

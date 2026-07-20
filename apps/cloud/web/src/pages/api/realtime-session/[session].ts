@@ -2,8 +2,7 @@ import type { APIContext } from "astro";
 import { env } from "cloudflare:workers";
 import { backendOrigin } from "@/lib/api";
 
-const AUTH_PROTOCOL_PREFIX =
-  "base64url.bearer.authorization.lets-haggle.app.";
+const AUTH_PROTOCOL_PREFIX = "base64url.bearer.authorization.lets-haggle.app.";
 
 export async function GET({ locals, params, request }: APIContext) {
   if (request.headers.get("upgrade")?.toLowerCase() !== "websocket")

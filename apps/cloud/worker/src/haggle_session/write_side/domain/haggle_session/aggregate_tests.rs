@@ -5,7 +5,9 @@ use lets_haggle_cloud_core::{
 };
 use lets_haggle_event_sourcing_rs::apply_events;
 
-use crate::haggle_session::read_side::read_models::haggle_session::merchant_agreement_view;
+use crate::haggle_session::read_side::read_models::haggle_session::{
+    customer_view, merchant_agreement_view, owner_view,
+};
 
 use super::*;
 
@@ -152,6 +154,34 @@ fn initialization_starts_with_the_baseline_and_keeps_add_ons_available() {
     assert_eq!(session.current_proposal().items.len(), 1);
     assert_eq!(session.current_proposal().items[0].item_id, "seats");
     assert_eq!(session.initialization().public_offer.items.len(), 2);
+}
+
+#[test]
+fn customer_constraints_expose_the_increment_without_private_bounds() {
+    let (session, _) = initialized();
+    let view = serde_json::to_value(customer_view(&session)).expect("customer view");
+    assert_eq!(
+        view["editable_constraints"][0]["unit_amount_increment"],
+        100
+    );
+    let serialized = view.to_string();
+    assert!(!serialized.contains("minimum_unit_amount"));
+    assert!(!serialized.contains("maximum_unit_amount"));
+}
+
+#[test]
+fn owner_constraints_include_the_complete_editable_range() {
+    let (session, _) = initialized();
+    let view = serde_json::to_value(owner_view(&session)).expect("owner view");
+    assert_eq!(view["editable_constraints"][0]["minimum_unit_amount"], 800);
+    assert_eq!(
+        view["editable_constraints"][0]["maximum_unit_amount"],
+        1_200
+    );
+    assert_eq!(
+        view["editable_constraints"][0]["unit_amount_increment"],
+        100
+    );
 }
 
 #[test]
@@ -328,7 +358,7 @@ fn two_participants_counter_replay_and_accept_the_exact_terms() {
 }
 
 #[test]
-fn resume_secret_rotates_once_and_replay_is_rejected() {
+fn resume_secret_rotates_once_and_exact_command_retry_is_idempotent() {
     let (initial, _) = initialized();
     let command = HaggleSessionDomainCommand::ResumeCustomer {
         aggregate_id: initial.aggregate_id,
@@ -341,8 +371,22 @@ fn resume_secret_rotates_once_and_replay_is_rejected() {
         HaggleSession::handle_command(Some(&initial), command.clone()).expect("resume customer");
     let resumed = apply_events(Some(initial), &events).expect("resumed session");
     assert_eq!(resumed.customer_token_version, 2);
+    assert!(
+        HaggleSession::handle_command(Some(&resumed), command)
+            .expect("exact command retry")
+            .is_empty()
+    );
     assert!(matches!(
-        HaggleSession::handle_command(Some(&resumed), command),
+        HaggleSession::handle_command(
+            Some(&resumed),
+            HaggleSessionDomainCommand::ResumeCustomer {
+                aggregate_id: resumed.aggregate_id,
+                command_id: "resume_2".into(),
+                resume_secret_hash: "resume_hash".into(),
+                next_token_version: 3,
+                occurred_at: "2026-07-16T12:11:00Z".into(),
+            }
+        ),
         Err(HaggleSessionError::InvalidResumeSecret)
     ));
 }

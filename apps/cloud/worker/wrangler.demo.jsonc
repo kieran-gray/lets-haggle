@@ -48,7 +48,7 @@
   "vars": {
     "ALLOWED_ORIGINS": "http://localhost:4321,http://localhost:8790",
     "DEFAULT_BATCH_SIZE": "10000",
-    "HAGGLE_GATEWAY_SECRET": "local-demo-gateway-secret",
+    "HAGGLE_GATEWAY_SECRET": "local-demo-gateway-secret-32-bytes",
     "HAGGLE_MERCHANT_AGREEMENT_KEYS": "[{\"key\":\"local-demo-merchant-agreement-key\",\"organisation_id\":\"org_demo_northline\"}]",
     "NANGO_SECRET_KEY": "local-demo-nango-secret",
     "NANGO_WEBHOOK_SECRET": "local-demo-nango-webhook-secret",

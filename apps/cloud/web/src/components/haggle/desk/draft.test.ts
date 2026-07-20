@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { HaggleProposalItem } from "@/lib/api";
-import { draftDiffersFromProposal, type HaggleDraft } from "./draft";
+import {
+  constrainUnitAmount,
+  draftDiffersFromProposal,
+  type HaggleDraft,
+} from "./draft";
 
 const currentItems: HaggleProposalItem[] = [
   {
@@ -19,6 +23,12 @@ const unchanged: HaggleDraft = [
     included: true,
     quantity: 1,
     unit_amount: 600_000,
+    starting_unit_amount: 600_000,
+    minimum_quantity: 1,
+    maximum_quantity: 1,
+    minimum_unit_amount: 480_000,
+    maximum_unit_amount: 600_000,
+    unit_amount_increment: 1_000,
     required: true,
   },
   {
@@ -27,6 +37,12 @@ const unchanged: HaggleDraft = [
     included: false,
     quantity: 1,
     unit_amount: 200_000,
+    starting_unit_amount: 200_000,
+    minimum_quantity: 1,
+    maximum_quantity: 1,
+    minimum_unit_amount: 160_000,
+    maximum_unit_amount: 200_000,
+    unit_amount_increment: 1_000,
     required: false,
   },
 ];
@@ -65,5 +81,11 @@ describe("owner counteroffer draft", () => {
         { items: currentItems },
       ),
     ).toBe(true);
+  });
+
+  it("snaps amounts to the policy increment and clamps private bounds", () => {
+    expect(constrainUnitAmount(193_020, 160_000, 200_000, 1_000)).toBe(193_000);
+    expect(constrainUnitAmount(159_500, 160_000, 200_000, 1_000)).toBe(160_000);
+    expect(constrainUnitAmount(205_000, 160_000, 199_500, 1_000)).toBe(199_000);
   });
 });

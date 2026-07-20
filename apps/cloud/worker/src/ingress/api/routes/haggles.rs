@@ -286,12 +286,9 @@ pub async fn handle_internal_participant_websocket(
 
 fn internal_gateway_allowed(req: &Request, ctx: &RouteContext<AppState>) -> bool {
     let expected = &ctx.data.config.haggle_gateway_secret;
-    let provided = req
-        .headers()
-        .get(GATEWAY_HEADER)
-        .ok()
-        .flatten()
-        .unwrap_or_default();
+    let Some(provided) = req.headers().get(GATEWAY_HEADER).ok().flatten() else {
+        return false;
+    };
     constant_time_eq(provided.as_bytes(), expected.as_bytes())
 }
 

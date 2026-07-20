@@ -81,6 +81,17 @@ pub struct EditableItemConstraint {
     pub customer_can_remove: bool,
     pub customer_can_change_quantity: bool,
     pub customer_can_suggest_unit_amount: bool,
+    pub unit_amount_increment: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OwnerEditableItemConstraint {
+    pub item_id: String,
+    pub minimum_quantity: u32,
+    pub maximum_quantity: u32,
+    pub minimum_unit_amount: i64,
+    pub maximum_unit_amount: i64,
+    pub unit_amount_increment: i64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -218,6 +229,7 @@ pub struct OwnerHaggleView {
     pub current_proposal: Proposal,
     pub offer_items: Vec<crate::PublicOfferItem>,
     pub proposal_ledger: Vec<Proposal>,
+    pub editable_constraints: Vec<OwnerEditableItemConstraint>,
     pub allowed_actions: SessionAllowedActions,
     pub agreement: Option<Agreement>,
     pub checkout: Option<CheckoutHandoff>,

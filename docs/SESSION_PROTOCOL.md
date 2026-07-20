@@ -46,8 +46,6 @@ stateDiagram-v2
     agreed --> checkout_pending: Lets Haggle Checkout configured
     checkout_pending --> checkout_ready: Stripe session prepared
     checkout_pending --> checkout_attention: preparation needs owner action
-    checkout_attention --> checkout_pending: owner retries or repairs mapping
-    checkout_ready --> checkout_pending: Stripe session expired and is regenerated
     checkout_ready --> [*]: customer enters merchant payment flow
     agreed --> [*]: merchant retrieves agreement for its own flow
     active_customer_turn --> declined
@@ -149,9 +147,10 @@ Each offer defines server-only constraints per item:
 - entitlement payload schema
 
 The public UI may say which fields are negotiable, but it does not reveal a hidden
-floor. A rejected value should receive a neutral, actionable response such as
-"That amount is outside the available range" rather than disclosing the nearest
-accepted boundary.
+floor. It may expose a non-sensitive amount increment so the browser can keep
+drafts on valid steps. A rejected value should receive a neutral, actionable
+response such as "That amount is outside the available range" rather than
+disclosing the nearest accepted boundary.
 
 Policy must not vary from personal data or behaviour. If the merchant wants
 segments, publish separate offers with explicit eligibility and terms instead of
@@ -166,43 +165,36 @@ process-manager effect that invokes the first command below.
 | Command                              | Actor             | Key checks                                                                           |
 | ------------------------------------ | ----------------- | ------------------------------------------------------------------------------------ |
 | `InitializeHaggleSession`            | system effect     | creating state, matching session ID, complete authorized snapshot                    |
-| `RequestCustomerResumeLink`          | customer          | scoped token, cooldown, send count, active session                                   |
 | `ResumeCustomerSession`              | system boundary   | one-time resume hash, unexpired, unused, matching session                            |
 | `MakeCounterProposal`                | customer or owner | actor identity, current turn, expected session version, policy-valid complete basket |
 | `AcceptProposal`                     | customer or owner | recipient role, exact current proposal version, expected session version             |
 | `DeclineHaggleSession`               | customer or owner | active state and actor permissions                                                   |
-| `CloseHaggleSession`                 | owner             | exact owner identity and reason                                                      |
-| `RecordNotificationDeliveryAccepted` | system            | matching stable message ID and notification type                                     |
-| `RecordNotificationDeliveryFailed`   | system            | matching stable message ID, terminal reason code, and notification type              |
+| `RecordNotificationDelivery`         | system            | stable message ID, notification type, acceptance, and safe reason code                |
 | `RecordCheckoutPrepared`             | system            | matching agreement version, connected account, amount, and idempotency key           |
 | `RecordCheckoutAttention`            | system            | matching agreement and safe public reason code                                       |
-| `RequestCheckoutRegeneration`        | customer or owner | existing agreement, expired Checkout, valid quote                                    |
 | `ExpireHaggleSession`                | system alarm      | stored deadline has passed                                                           |
 
-All commands carry a unique command ID. Mutating participant commands also carry
-`expected_session_version`. A version mismatch returns the new sanitized snapshot
-and does not partially apply the command.
+Every mutating Haggle wire command carries a unique command ID. Session creation
+uses a stable request ID, and Offer mutations use their aggregate identity plus
+configuration version. Mutating participant commands also carry
+`expected_session_version`. A version mismatch returns a conflict and does not
+partially apply the command.
 
 ## Domain events
 
 - `HaggleSessionInitialized`
-- `CustomerResumeLinkRequested`
-- `CustomerSessionResumed`
-- `NotificationDeliveryAccepted`
-- `NotificationDeliveryFailed`
-- `CounterProposalMade`
-- `ProposalAccepted`
-- `AgreementReached`
+- `HaggleCustomerResumed`
+- `HaggleNotificationDeliveryRecorded`
+- `HaggleCounterProposed`
+- `HaggleProposalAccepted`
 - `HaggleSessionDeclined`
-- `HaggleSessionClosed`
-- `CheckoutRequested`
-- `CheckoutPrepared`
-- `CheckoutAttentionRequired`
-- `CheckoutRegenerationRequested`
+- `HaggleCheckoutPrepared`
+- `HaggleCheckoutAttentionRequired`
 - `HaggleSessionExpired`
 
-Events are immutable facts. The browser receives current state and exact command
-results, not this event stream.
+Each current Haggle event contains its fact kind plus the complete resulting
+aggregate snapshot. Replay is deterministic and browser clients receive only
+role-safe current state, never this event stream.
 
 The full cross-DO and external-effect mapping is in
 [EVENT_SOURCING_FLOWS.md](EVENT_SOURCING_FLOWS.md).

@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { draftDiffersFromProposal } from "./draft";
+import {
+  constrainUnitAmount,
+  draftDiffersFromProposal,
+  MAX_UNIT_AMOUNT,
+} from "./draft";
 
 const current = [
   {
@@ -58,5 +62,14 @@ describe("customer counteroffer draft", () => {
         current,
       ),
     ).toBe(true);
+  });
+
+  it("keeps entered prices on the valid increment anchored to the proposal", () => {
+    expect(constrainUnitAmount(9_349, 10_050, 100)).toBe(9_350);
+    expect(constrainUnitAmount(-500, 10_050, 100)).toBe(50);
+    expect(constrainUnitAmount(Number.NaN, 10_050, 100)).toBe(10_050);
+    expect(constrainUnitAmount(MAX_UNIT_AMOUNT + 500, 10_050, 100)).toBe(
+      99_999_950,
+    );
   });
 });

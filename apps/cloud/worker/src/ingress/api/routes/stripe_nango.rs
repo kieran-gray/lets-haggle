@@ -202,7 +202,7 @@ pub async fn handle_nango_session(
     ]);
     let nango = WorkerNangoClient::with_base_url(
         ctx.data.config.nango.secret_key.clone(),
-        ctx.data.config.nango.api_base_url.clone(),
+        &ctx.data.config.nango.api_base_url,
     );
     let session = match nango
         .create_connect_session(&NangoConnectSessionRequest {
@@ -305,7 +305,7 @@ pub async fn handle_nango_reconnect(
     };
     let nango = WorkerNangoClient::with_base_url(
         ctx.data.config.nango.secret_key.clone(),
-        ctx.data.config.nango.api_base_url.clone(),
+        &ctx.data.config.nango.api_base_url,
     );
     let session = match nango
         .create_reconnect_session(&NangoReconnectSessionRequest {
@@ -466,7 +466,7 @@ pub async fn handle_nango_webhook(
 
     let nango = WorkerNangoClient::with_base_url(
         ctx.data.config.nango.secret_key.clone(),
-        ctx.data.config.nango.api_base_url.clone(),
+        &ctx.data.config.nango.api_base_url,
     );
     let account_value: serde_json::Value = match nango
         .proxy_get(

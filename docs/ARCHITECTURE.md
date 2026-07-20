@@ -18,17 +18,13 @@ bounded contexts:
 - A Rust Worker is the authenticated HTTP and WebSocket control plane.
 - Event-sourced Durable Objects store and decide.
 - Hibernatable WebSockets publish sanitized query snapshots.
-- Durable Object alarms run projectors before process-manager effects.
+- The Organisation alarm runs its projection phase before its process-manager
+  phase. Session views are mapped directly from authoritative aggregate state.
 - Queues carry retryable email, notification, and Stripe integration work.
 - External calls happen in Workers, never while a Durable Object is deciding.
 
-This preserves SearchCrucible's
-[cloud web](../architecture/cloud-web.md),
-[control plane](../architecture/cloud-worker.md),
-[style guide](../architecture/STYLE_GUIDE.md), and
-[widget](../architecture/cloud-widget.md) conventions. The hackathon should spend
-its novelty budget on the negotiation experience, not on replacing tested
-infrastructure.
+The retained shape keeps the hackathon focused on the negotiation experience
+rather than replacing tested infrastructure.
 
 ## Why offers belong in the Organisation DO
 
@@ -66,7 +62,7 @@ Offer DO.
 | `apps/cloud/workflows`       | Queue consumers            | Reduce to customer resume email, owner notification, Nango-proxied Stripe Checkout, and catalog synchronization                |
 | `services/auth-service`      | Clerk JWT verifier         | Reuse without changing its responsibility                                                                                      |
 | `packages/cloud-core`        | Wire contracts             | Replace RAG commands and queries with offer and session contracts after the copied baseline builds                             |
-| `packages/event-sourcing-rs` | wasm event-sourcing kernel | Reuse unchanged                                                                                                                |
+| `packages/event-sourcing-rs` | wasm event-sourcing kernel | Keep the single-writer DO model and use atomic command-event batch appends                                                     |
 | `packages/workers-shared`    | Worker clients             | Retain auth, Durable Object, CORS, and HTTP foundations; add focused Nango and Stripe proxy clients                            |
 
 The root remains a hybrid Cargo and npm monorepo during the hackathon. The custom
@@ -86,7 +82,7 @@ flowchart TD
     WIDGET[Widget Worker and centered dialog]
     WEB[Astro dashboard Worker]
     API[Rust control-plane Worker]
-    ORG[Organisation Durable Object<br/>accounts, offers, owner inbox]
+    ORG[Organisation Durable Object<br/>offers, Stripe state, owner inbox]
     SESSION[HaggleSession Durable Object]
     Q{{Integration queues}}
     WF[Workflows Worker]
@@ -125,21 +121,20 @@ realtime, schema gate, and process manager.
 
 It owns:
 
-- Clerk organization identity and creator membership
 - Stripe App connection, verified merchant account reference, and authorization status
 - Stripe catalog aggregate and bounded synchronized snapshot
 - offer aggregates
 - session-request aggregates that authorize and initialize Session DOs
 - offer library, workbench, install, Stripe, catalog, notification, and public
   bootstrap read models
-- active, paused, and retired offer state
+- draft, active, and paused offer state
 - complete base product and price configuration
 - customer-visible content
 - allowed origins
 - server-only negotiation constraints
 - terms version, currency, and billing mode
 - actionable owner inbox summaries
-- verified notification destinations and owner inbox
+- owner notification routing through Clerk and the owner inbox
 - hibernatable owner-dashboard query subscriptions
 
 Every base-config write, origin policy projection, session authorization, pause,
@@ -147,9 +142,9 @@ and update goes to this object. A session receives an immutable snapshot only
 after the Organisation DO has rechecked aggregate state and strongly authorized
 it.
 
-For the hackathon, use no offer cache. Judge traffic does not justify another state
-path. A later short response cache may improve anonymous display reads, but it must
-never authorize a session.
+The DO-local SQL aggregate cache is disposable and never authoritative. Public
+offer authorization always reloads the aggregate when accepting a session request;
+there is no external KV publication or public response cache in the hackathon path.
 
 ### HaggleSession Durable Object
 
@@ -164,8 +159,8 @@ One instance is addressed directly by a random `session_id`. It owns:
 - hibernatable customer and owner WebSocket connections
 
 The snapshot is intentional. A base-offer update affects new requests immediately
-but never rewrites a live negotiation. The owner can explicitly close an unsafe
-session.
+but never rewrites a live negotiation. The implemented terminal actions are
+decline and expiry; owner close is outside the MVP.
 
 The Session DO never calls Turnstile, Clerk, Stripe, email, or a merchant webhook.
 Those values are resolved at a Worker boundary and returned as commands.
@@ -174,7 +169,7 @@ Those values are resolved at a Worker boundary and returned as commands.
 
 | Data                                                    | Store                                    | Authority and consistency             |
 | ------------------------------------------------------- | ---------------------------------------- | ------------------------------------- |
-| Owner account, offers, allowed origins, and owner inbox | Organisation DO SQLite                   | Authoritative and strongly consistent |
+| Offers, Stripe state, allowed origins, and owner inbox | Organisation DO SQLite                   | Authoritative and strongly consistent |
 | Live negotiation                                        | Session DO SQLite                        | Authoritative and serialized          |
 | Notification and Stripe work                            | Queue plus process-manager effect ledger | At-least-once execution               |
 | Clerk identity                                          | Clerk                                    | Authentication authority              |
@@ -238,8 +233,8 @@ sequenceDiagram
 
 An update is immediately authoritative for the next domain decision. The DO-local
 public projection catches up in the alarm, with no KV publish propagation state.
-`active` remains an explicit domain state so an owner can draft, activate, pause,
-and retire an offer.
+`active` remains an explicit domain state so an owner can draft, activate, and
+pause an offer.
 
 ## Flow 2: request and initialize a session
 
@@ -280,7 +275,7 @@ sequenceDiagram
     Q->>WF: Idempotent notification jobs
     WF->>M: Owner notification with authenticated dashboard route
     WF->>M: Customer one-time resume link
-    WF->>S: RecordNotificationDeliveryAccepted or Failed
+    WF->>S: RecordNotificationDelivery with accepted result
     C->>A: Join with scoped customer token
     A->>S: GetCustomerHaggle
     S-->>C: Active session with baseline owner proposal
@@ -316,9 +311,10 @@ first-party route, but consuming it is not required to activate the session.
    WebSocket attachment.
 4. Commands include `expected_session_version` and the proposal version they act
    on.
-5. The DO serializes the command, persists events, runs its DO-local projector,
-   and publishes a sanitized snapshot to both parties.
-6. The process manager schedules the recipient's offline notification.
+5. The DO serializes the command, persists one state-carrying event, and publishes
+   sanitized snapshots derived from the authoritative aggregate to both parties.
+6. The alarm records the owner-inbox summary. A customer counter also schedules
+   the implemented owner notification.
 
 Browser messages contain query snapshots and command results, never raw events or
 private negotiation constraints. Reconnect resubscribes and receives current
@@ -338,7 +334,7 @@ sequenceDiagram
 
     C->>A: Accept exact proposal version
     A->>S: AcceptProposal command
-    S->>S: Commit ProposalAccepted, AgreementReached, and CheckoutRequested
+    S->>S: Commit HaggleProposalAccepted with frozen agreement and Checkout state
     S->>Q: PrepareStripeCheckout effect
     Q->>WF: At-least-once delivery
     WF->>S: Resolve current internal Stripe connection

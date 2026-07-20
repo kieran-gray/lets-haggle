@@ -98,9 +98,14 @@ export default function OfferWorkbench({
     if (pendingLifecycle !== null && offer.lifecycle === pendingLifecycle)
       setPendingLifecycle(null);
     if (loadedVersion.current === offer.config_version || dirty) return;
-    setConfiguration(structuredClone(offer.configuration));
+    const next = structuredClone(offer.configuration);
+    if (!next.merchant_display_name.trim() && org.name.trim()) {
+      next.merchant_display_name = org.name.trim();
+      setDirty(true);
+    }
+    setConfiguration(next);
     loadedVersion.current = offer.config_version;
-  }, [dirty, offer, pendingLifecycle, pendingVersion]);
+  }, [dirty, offer, org.name, pendingLifecycle, pendingVersion]);
 
   useEffect(() => {
     if (!dirty) return;

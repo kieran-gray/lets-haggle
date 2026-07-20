@@ -1,5 +1,11 @@
 import type { CustomerCommand, CustomerSession, DraftItem } from "../contracts";
-import { draftDiffers, draftProposalItems, draftTotal } from "../draft";
+import {
+  constrainUnitAmount,
+  draftDiffers,
+  draftProposalItems,
+  draftTotal,
+  MAX_UNIT_AMOUNT,
+} from "../draft";
 import { button, el, money, notice } from "./ui";
 
 interface DraftViewOptions {
@@ -20,6 +26,7 @@ export function createDraftView(opts: DraftViewOptions): HTMLElement {
   let totalValue: HTMLElement | null = null;
   let send: HTMLButtonElement | null = null;
   let counterActions: HTMLElement | null = null;
+  const commitDraftAmounts: Array<() => void> = [];
   const syncTotal = () => {
     const value = money(
       draftTotal(opts.draft),
@@ -34,7 +41,7 @@ export function createDraftView(opts: DraftViewOptions): HTMLElement {
     if (counterActions) counterActions.hidden = !changed;
     opts.onChanged?.(changed);
   };
-  for (const item of opts.draft) {
+  for (const [index, item] of opts.draft.entries()) {
     const row = el("div", "lh-draft-row");
     const included = el("input", "lh-check");
     included.type = "checkbox";
@@ -62,26 +69,83 @@ export function createDraftView(opts: DraftViewOptions): HTMLElement {
     quantityControl.append(quantityLabel, quantity);
     const amount = el("input", "lh-number lh-amount");
     amount.type = "number";
-    amount.min = "0";
-    amount.step = "0.01";
+    const increment = Math.max(1, item.unitAmountIncrement);
+    const minimum =
+      ((item.startingUnitAmount % increment) + increment) % increment;
+    const maximum =
+      item.startingUnitAmount +
+      Math.floor((MAX_UNIT_AMOUNT - item.startingUnitAmount) / increment) *
+        increment;
+    amount.min = (minimum / 100).toFixed(2);
+    amount.max = (maximum / 100).toFixed(2);
+    amount.step = (increment / 100).toFixed(2);
     amount.value = (item.unitAmount / 100).toFixed(2);
+    amount.id = `lh-unit-amount-${index}`;
     amount.setAttribute("aria-label", `${item.offer.name} unit amount`);
+    const amountReference = el("div", "lh-draft-reference");
+    const referenceCopy = el("small");
+    referenceCopy.textContent = `Started at ${money(
+      item.startingUnitAmount,
+      opts.session.current_proposal.currency,
+    )}`;
+    const resetAmount = el("button", "lh-reset");
+    resetAmount.type = "button";
+    resetAmount.textContent = "Reset";
+    resetAmount.setAttribute(
+      "aria-label",
+      `Reset ${item.offer.name} unit price to ${money(
+        item.startingUnitAmount,
+        opts.session.current_proposal.currency,
+      )}`,
+    );
+    amountReference.append(referenceCopy, resetAmount);
+    const syncAmountReference = () => {
+      resetAmount.hidden =
+        amount.disabled || item.unitAmount === item.startingUnitAmount;
+    };
     amount.addEventListener("input", () => {
-      item.unitAmount = Math.max(
-        0,
-        Math.round((Number(amount.value) || 0) * 100),
+      item.unitAmount = Math.min(
+        MAX_UNIT_AMOUNT,
+        Math.max(0, Math.round((Number(amount.value) || 0) * 100)),
       );
+      syncAmountReference();
       syncTotal();
     });
-    const amountControl = el("label", "lh-draft-control");
+    const commitAmount = () => {
+      item.unitAmount = constrainUnitAmount(
+        item.unitAmount,
+        item.startingUnitAmount,
+        increment,
+      );
+      amount.value = (item.unitAmount / 100).toFixed(2);
+      syncAmountReference();
+      syncTotal();
+    };
+    amount.addEventListener("change", commitAmount);
+    commitDraftAmounts.push(commitAmount);
+    resetAmount.addEventListener("click", () => {
+      item.unitAmount = item.startingUnitAmount;
+      amount.value = (item.unitAmount / 100).toFixed(2);
+      syncAmountReference();
+      syncTotal();
+      amount.focus();
+    });
+    const amountControl = el("div", "lh-draft-control");
+    const amountField = el("label");
+    amountField.htmlFor = amount.id;
     const amountLabel = el("span");
-    amountLabel.textContent = "Unit price";
-    amountControl.append(amountLabel, amount);
+    amountLabel.textContent = `Unit price · ${money(
+      increment,
+      opts.session.current_proposal.currency,
+    )} steps`;
+    amountField.append(amountLabel, amount);
+    amountControl.append(amountField, amountReference);
     const syncAvailability = () => {
       quantity.disabled =
         !item.included || !item.offer.customer_can_change_quantity;
       amount.disabled =
         !item.included || !item.offer.customer_can_suggest_unit_amount;
+      syncAmountReference();
       if (item.offer.quantity === 0)
         detail.textContent = item.included
           ? "Optional add-on · Included in your offer"
@@ -114,6 +178,8 @@ export function createDraftView(opts: DraftViewOptions): HTMLElement {
   send = button("", "primary");
   send.addEventListener("click", () => {
     if (!send) return;
+    for (const commitAmount of commitDraftAmounts) commitAmount();
+    if (!draftDiffers(opts.draft, opts.session.current_proposal.items)) return;
     send.disabled = true;
     void opts
       .runCommand({

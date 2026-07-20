@@ -54,7 +54,7 @@ pub use value_objects::stripe_connection::{StripeConnectionState, StripeEnvironm
 pub use value_objects::haggle_session::{
     Agreement, CheckoutHandoff, CheckoutStatus, CustomerHaggleView, EditableItemConstraint,
     HaggleLifecycle, HaggleSessionSummary, MerchantAgreementItem, MerchantAgreementView,
-    NotificationDeliveryStatus, OwnerHaggleView, OwnerInboxRow, OwnerInboxView, ParticipantRole,
-    Proposal, ProposalInput, ProposalItem, ProposalItemInput, SessionAllowedActions,
-    SessionInitialization, agreement_id, parse_agreement_id,
+    NotificationDeliveryStatus, OwnerEditableItemConstraint, OwnerHaggleView, OwnerInboxRow,
+    OwnerInboxView, ParticipantRole, Proposal, ProposalInput, ProposalItem, ProposalItemInput,
+    SessionAllowedActions, SessionInitialization, agreement_id, parse_agreement_id,
 };

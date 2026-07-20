@@ -408,6 +408,9 @@ impl Aggregate for HaggleSession {
             } => {
                 let mut session = state.cloned().ok_or(HaggleSessionError::NotFound)?;
                 session.ensure_identity(aggregate_id)?;
+                if session.is_processed(&command_id) {
+                    return Ok(Vec::new());
+                }
                 if session.resume_secret_hash.as_deref() != Some(resume_secret_hash.as_str())
                     || next_token_version <= session.customer_token_version
                     || session.lifecycle != HaggleLifecycle::Active

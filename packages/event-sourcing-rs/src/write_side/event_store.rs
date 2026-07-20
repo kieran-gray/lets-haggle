@@ -34,7 +34,7 @@ pub struct AppendResult {
 #[async_trait(?Send)]
 pub trait EventStoreTrait: Send + Sync {
     fn init_schema(&self) -> Result<()>;
-    fn append(&self, event: StoredEvent) -> Result<AppendResult>;
+    fn append_batch(&self, events: Vec<StoredEvent>) -> Result<Vec<AppendResult>>;
     fn load_stream(&self, aggregate_id: &str) -> Result<Vec<StoredEventRow>>;
     fn load_stream_after(
         &self,

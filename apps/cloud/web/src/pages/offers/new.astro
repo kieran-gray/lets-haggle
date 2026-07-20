@@ -3,10 +3,10 @@ import Layout from "@/layouts/Layout.astro";
 import AppShell from "@/layouts/AppShell.astro";
 import Island from "@/components/Island.astro";
 import PageColumn from "@/components/PageColumn.astro";
-import { api } from "@/lib/api";
+import { activeOrganisation } from "@/lib/server/active-organisation";
 import { routes } from "@/lib/routes";
 
-const org = await api.organisations.active(Astro.locals.auth());
+const org = await activeOrganisation(Astro);
 ---
 
 <Layout

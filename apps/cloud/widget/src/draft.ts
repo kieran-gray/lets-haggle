@@ -1,5 +1,7 @@
 import type { CustomerSession, DraftItem, ProposalItem } from "./contracts";
 
+export const MAX_UNIT_AMOUNT = 100_000_000;
+
 export interface ComparableDraftItem {
   item_id: string;
   included: boolean;
@@ -35,12 +37,51 @@ export function createDraft(session: CustomerSession): DraftItem[] {
   const current = new Map(
     session.current_proposal.items.map((item) => [item.item_id, item]),
   );
-  return session.offer_items.map((item) => ({
-    offer: item,
-    included: current.has(item.item_id),
-    quantity: current.get(item.item_id)?.quantity ?? item.quantity,
-    unitAmount: current.get(item.item_id)?.unit_amount ?? item.unit_amount,
-  }));
+  const constraints = new Map(
+    session.editable_constraints.map((constraint) => [
+      constraint.item_id,
+      constraint,
+    ]),
+  );
+  return session.offer_items.map((item) => {
+    const unitAmount =
+      current.get(item.item_id)?.unit_amount ?? item.unit_amount;
+    return {
+      offer: item,
+      included: current.has(item.item_id),
+      quantity: current.get(item.item_id)?.quantity ?? item.quantity,
+      unitAmount,
+      startingUnitAmount: unitAmount,
+      unitAmountIncrement:
+        constraints.get(item.item_id)?.unit_amount_increment ?? 1,
+    };
+  });
+}
+
+export function constrainUnitAmount(
+  value: number,
+  reference: number,
+  increment: number,
+): number {
+  const safeReference =
+    Number.isSafeInteger(reference) &&
+    reference >= 0 &&
+    reference <= MAX_UNIT_AMOUNT
+      ? reference
+      : 0;
+  const safeIncrement =
+    Number.isSafeInteger(increment) && increment > 0 ? increment : 1;
+  const target = Number.isFinite(value) ? Math.round(value) : safeReference;
+  const minimum =
+    ((safeReference % safeIncrement) + safeIncrement) % safeIncrement;
+  const maximum =
+    safeReference +
+    Math.floor((MAX_UNIT_AMOUNT - safeReference) / safeIncrement) *
+      safeIncrement;
+  const constrained =
+    safeReference +
+    Math.round((target - safeReference) / safeIncrement) * safeIncrement;
+  return Math.min(maximum, Math.max(minimum, constrained));
 }
 
 export function draftTotal(draft: DraftItem[]): number {

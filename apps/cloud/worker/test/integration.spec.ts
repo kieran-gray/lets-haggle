@@ -588,7 +588,7 @@ describe("Worker", () => {
     };
     const gatewayHeaders = {
       "Content-Type": "application/json",
-      "X-Lets-Haggle-Gateway": "changeme",
+      "X-Lets-Haggle-Gateway": "test-gateway-secret-32-bytes-long",
     };
     const configuration = {
       name: "Platform package",
@@ -866,6 +866,14 @@ describe("Worker", () => {
         session_version: 2,
         turn: "owner",
         current_proposal: { proposal_version: 2, total: 21_900 },
+        editable_constraints: [
+          {
+            item_id: "itm_platform",
+            minimum_unit_amount: 19_900,
+            maximum_unit_amount: 24_900,
+            unit_amount_increment: 100,
+          },
+        ],
       });
 
       const ownerCounter = await ownerCommand("MakeCounterProposal", {

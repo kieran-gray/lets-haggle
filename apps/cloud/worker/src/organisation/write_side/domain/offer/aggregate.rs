@@ -367,6 +367,7 @@ fn validate_configuration(
             || item.unit_amount > policy.maximum_unit_amount
             || policy.maximum_unit_amount > 100_000_000
             || policy.unit_amount_increment <= 0
+            || (item.unit_amount - policy.minimum_unit_amount) % policy.unit_amount_increment != 0
         {
             return invalid("Item amount policy does not contain the baseline amount");
         }
@@ -669,6 +670,10 @@ mod tests {
         let mut invalid_config = configuration();
         invalid_config.policy[0].maximum_unit_amount = 20_000;
         assert!(Offer::handle_command(None, create(invalid_config)).is_err());
+
+        let mut misaligned_config = configuration();
+        misaligned_config.policy[0].minimum_unit_amount = 19_950;
+        assert!(Offer::handle_command(None, create(misaligned_config)).is_err());
     }
 
     #[test]

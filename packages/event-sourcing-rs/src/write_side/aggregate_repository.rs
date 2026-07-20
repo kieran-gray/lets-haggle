@@ -67,6 +67,7 @@ pub struct CachedAggregateRepository<A: Aggregate> {
 
 impl<A: Aggregate> CachedAggregateRepository<A>
 where
+    A: DeserializeOwned + Serialize,
     A::Event: DeserializeOwned + Serialize + Event,
 {
     pub fn new(event_store: Rc<dyn EventStoreTrait>, cache: Rc<dyn CacheTrait>) -> Self {
@@ -99,6 +100,7 @@ where
 
 impl<A: Aggregate> AggregateRepositoryTrait<A> for CachedAggregateRepository<A>
 where
+    A: DeserializeOwned + Serialize,
     A::Event: DeserializeOwned + Serialize + Event,
 {
     fn load(&self, aggregate_id: &str) -> Result<Option<A>> {
@@ -128,16 +130,13 @@ where
             .map(|event| build_stored_event::<A>(event, &user_id))
             .collect::<Result<Vec<_>>>()?;
 
-        let mut results = Vec::with_capacity(stored_events.len());
-        for stored_event in stored_events {
-            match self.event_store.append(stored_event) {
-                Ok(result) => results.push(result),
-                Err(error) => {
-                    self.invalidate_cache(&cache_key);
-                    return Err(error);
-                }
+        let results = match self.event_store.append_batch(stored_events) {
+            Ok(results) => results,
+            Err(error) => {
+                self.invalidate_cache(&cache_key);
+                return Err(error);
             }
-        }
+        };
 
         debug!(cache_key = %cache_key, "Caching updated aggregate after save");
         if let Err(e) = self.cache.set(cache_key.clone(), aggregate) {
@@ -167,6 +166,7 @@ pub struct SnapshottingAggregateRepository<A: Aggregate> {
 
 impl<A: Aggregate> SnapshottingAggregateRepository<A>
 where
+    A: DeserializeOwned + Serialize,
     A::Event: DeserializeOwned + Serialize + Event,
 {
     pub fn new(
@@ -218,6 +218,7 @@ where
 
 impl<A: Aggregate> AggregateRepositoryTrait<A> for SnapshottingAggregateRepository<A>
 where
+    A: DeserializeOwned + Serialize,
     A::Event: DeserializeOwned + Serialize + Event,
 {
     fn load(&self, aggregate_id: &str) -> Result<Option<A>> {
@@ -255,11 +256,11 @@ where
         let aggregate_id = aggregate.aggregate_id();
         let tail_len = self.tail_before_save(&aggregate_id) + events.len();
 
-        let mut results = Vec::new();
-        for event in events {
-            let stored = build_stored_event::<A>(event, &user_id)?;
-            results.push(self.event_store.append(stored)?);
-        }
+        let stored_events = events
+            .iter()
+            .map(|event| build_stored_event::<A>(event, &user_id))
+            .collect::<Result<Vec<_>>>()?;
+        let results = self.event_store.append_batch(stored_events)?;
 
         if tail_len >= SNAPSHOT_AFTER_EVENTS
             && let Some(latest) = results.last()
@@ -429,23 +430,27 @@ mod snapshot_tests {
         fn init_schema(&self) -> Result<()> {
             Ok(())
         }
-        fn append(&self, event: StoredEvent) -> Result<AppendResult> {
+        fn append_batch(&self, events: Vec<StoredEvent>) -> Result<Vec<AppendResult>> {
             let mut rows = self.rows.lock().unwrap();
-            let sequence = rows.len() as i64 + 1;
-            rows.push(StoredEventRow {
-                sequence,
-                aggregate_type: event.aggregate_type,
-                aggregate_id: event.aggregate_id,
-                event_type: event.event_type,
-                event_data: event.event_data,
-                event_version: event.event_version,
-                created_at: "2026-07-08 00:00:00".to_string(),
-                user_id: event.user_id,
-            });
-            Ok(AppendResult {
-                sequence,
-                timestamp: Utc::now(),
-            })
+            let mut results = Vec::with_capacity(events.len());
+            for event in events {
+                let sequence = rows.len() as i64 + 1;
+                rows.push(StoredEventRow {
+                    sequence,
+                    aggregate_type: event.aggregate_type,
+                    aggregate_id: event.aggregate_id,
+                    event_type: event.event_type,
+                    event_data: event.event_data,
+                    event_version: event.event_version,
+                    created_at: "2026-07-08 00:00:00".to_string(),
+                    user_id: event.user_id,
+                });
+                results.push(AppendResult {
+                    sequence,
+                    timestamp: Utc::now(),
+                });
+            }
+            Ok(results)
         }
         fn load_stream(&self, aggregate_id: &str) -> Result<Vec<StoredEventRow>> {
             Ok(self
@@ -479,25 +484,15 @@ mod snapshot_tests {
         }
     }
 
-    struct FailingEventStore {
-        append_calls: AtomicUsize,
-        fail_on_call: usize,
-    }
+    struct FailingEventStore;
 
     impl EventStoreTrait for FailingEventStore {
         fn init_schema(&self) -> Result<()> {
             Ok(())
         }
 
-        fn append(&self, _event: StoredEvent) -> Result<AppendResult> {
-            let call = self.append_calls.fetch_add(1, Ordering::Relaxed) + 1;
-            if call == self.fail_on_call {
-                anyhow::bail!("append failed")
-            }
-            Ok(AppendResult {
-                sequence: call as i64,
-                timestamp: Utc::now(),
-            })
+        fn append_batch(&self, _events: Vec<StoredEvent>) -> Result<Vec<AppendResult>> {
+            anyhow::bail!("batch append failed")
         }
 
         fn load_stream(&self, _aggregate_id: &str) -> Result<Vec<StoredEventRow>> {
@@ -644,11 +639,8 @@ mod snapshot_tests {
     }
 
     #[test]
-    fn partial_append_failure_clears_the_cached_aggregate() {
-        let event_store = Rc::new(FailingEventStore {
-            append_calls: AtomicUsize::new(0),
-            fail_on_call: 2,
-        });
+    fn batch_append_failure_clears_the_cached_aggregate() {
+        let event_store = Rc::new(FailingEventStore);
         let cache = Rc::new(RecordingCache::default());
         let repo = CachedAggregateRepository::<Counter>::new(event_store, cache.clone());
         let events = vec![

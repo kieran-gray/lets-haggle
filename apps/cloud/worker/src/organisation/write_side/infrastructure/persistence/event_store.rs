@@ -2,7 +2,7 @@ use anyhow::{Context, Result, anyhow};
 use async_trait::async_trait;
 use chrono::NaiveDateTime;
 use serde::Deserialize;
-use worker::SqlStorage;
+use worker::{SqlStorage, SqlStorageValue};
 
 use lets_haggle_event_sourcing_rs::{AppendResult, EventStoreTrait, StoredEvent, StoredEventRow};
 
@@ -54,34 +54,67 @@ impl EventStoreTrait for SqlEventStore {
         Ok(())
     }
 
-    fn append(&self, event: StoredEvent) -> Result<AppendResult> {
-        let result = self
+    fn append_batch(&self, events: Vec<StoredEvent>) -> Result<Vec<AppendResult>> {
+        if events.is_empty() {
+            return Ok(Vec::new());
+        }
+        let mut bindings = Vec::with_capacity(events.len() * 6);
+        let values = events
+            .into_iter()
+            .enumerate()
+            .map(|(index, event)| {
+                let offset = index * 6;
+                bindings.extend([
+                    SqlStorageValue::String(event.aggregate_id),
+                    SqlStorageValue::String(event.aggregate_type),
+                    SqlStorageValue::String(event.event_type),
+                    SqlStorageValue::Integer(event.event_version),
+                    SqlStorageValue::String(event.event_data),
+                    SqlStorageValue::String(event.user_id),
+                ]);
+                format!(
+                    "(?{}, ?{}, ?{}, ?{}, ?{}, ?{})",
+                    offset + 1,
+                    offset + 2,
+                    offset + 3,
+                    offset + 4,
+                    offset + 5,
+                    offset + 6
+                )
+            })
+            .collect::<Vec<_>>()
+            .join(", ");
+        let mut rows = self
             .sql
             .exec(
-                "INSERT INTO events (aggregate_id, aggregate_type, event_type, event_version, event_data, user_id)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)
-                 RETURNING sequence, created_at",
-                Some(vec![
-                    event.aggregate_id.into(),
-                    event.aggregate_type.into(),
-                    event.event_type.into(),
-                    event.event_version.into(),
-                    event.event_data.into(),
-                    event.user_id.into(),
-                ]),
+                &format!(
+                    "INSERT INTO events (
+                        aggregate_id,
+                        aggregate_type,
+                        event_type,
+                        event_version,
+                        event_data,
+                        user_id
+                    ) VALUES {values}
+                    RETURNING sequence, created_at"
+                ),
+                Some(bindings),
             )
-            .context("Failed to insert event into event store")?
-            .one::<SequenceResult>()
-            .context("Failed to parse sequence result")?;
-
-        let timestamp = NaiveDateTime::parse_from_str(&result.created_at, "%Y-%m-%d %H:%M:%S")
-            .context("Failed to parse created_at timestamp from SQLite")?
-            .and_utc();
-
-        Ok(AppendResult {
-            sequence: result.sequence,
-            timestamp,
-        })
+            .context("Failed to insert event batch into event store")?
+            .to_array::<SequenceResult>()
+            .context("Failed to parse event batch sequence results")?;
+        rows.sort_by_key(|row| row.sequence);
+        rows.into_iter()
+            .map(|row| {
+                let timestamp = NaiveDateTime::parse_from_str(&row.created_at, "%Y-%m-%d %H:%M:%S")
+                    .context("Failed to parse created_at timestamp from SQLite")?
+                    .and_utc();
+                Ok(AppendResult {
+                    sequence: row.sequence,
+                    timestamp,
+                })
+            })
+            .collect()
     }
 
     fn load_stream(&self, aggregate_id: &str) -> Result<Vec<StoredEventRow>> {

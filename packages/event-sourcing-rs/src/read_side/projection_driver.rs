@@ -53,7 +53,7 @@ mod tests {
             Ok(())
         }
 
-        fn append(&self, _event: StoredEvent) -> Result<AppendResult> {
+        fn append_batch(&self, _events: Vec<StoredEvent>) -> Result<Vec<AppendResult>> {
             unreachable!()
         }
 

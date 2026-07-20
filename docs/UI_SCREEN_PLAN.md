@@ -430,6 +430,10 @@ controls, not private floors. The aggregate remains the authority when
 `MakeCounterProposal`, `AcceptProposal`, `DeclineHaggleSession`, or
 `RequestCheckoutRegeneration` arrives.
 
+An editable amount keeps the value from the current proposal visible while the
+customer drafts and provides a one-action reset to that value. Public increments
+constrain the input without exposing private minimum or maximum amounts.
+
 Waiting, declined, expired, agreement review, Checkout preparation, Checkout ready,
 handed off, and Checkout attention are states of this one island. A state
 transition changes the focal action without replacing the entire application or

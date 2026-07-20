@@ -85,6 +85,14 @@ export async function sessionRequest(
       [action]: payload,
     },
   );
+  if (!upstream.ok) {
+    const message = await upstream.text();
+    return json(
+      { message: message || "The haggle could not be updated" },
+      upstream.status,
+      origin,
+    );
+  }
   const responseHeaders = new Headers(cors(origin));
   responseHeaders.set("Content-Type", "application/json");
   responseHeaders.set("Cache-Control", "no-store");
