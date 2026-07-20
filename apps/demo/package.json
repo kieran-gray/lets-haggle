@@ -1,0 +1,10 @@
+{
+  "name": "@lets-haggle/demo",
+  "private": true,
+  "type": "module",
+  "version": "0.0.1",
+  "scripts": {
+    "dev": "wrangler dev --port 4173",
+    "deploy": "wrangler deploy"
+  }
+}

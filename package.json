@@ -9,6 +9,7 @@
     "url": "https://github.com/kieran-gray"
   },
   "workspaces": [
+    "apps/demo",
     "apps/cloud/widget",
     "apps/cloud/web",
     "apps/cloud/worker",
@@ -19,6 +20,7 @@
   "scripts": {
     "dev": "concurrently -n web,worker,auth \"npm run dev:wrangler --workspace=apps/cloud/web\" \"npm run dev --workspace=apps/cloud/worker\" \"npm run dev --workspace=services/auth-service\"",
     "dev:marketing": "npm run dev --workspace=@lets-haggle/marketing-web",
+    "dev:demo-site": "npm run dev --workspace=@lets-haggle/demo",
     "demo": "npm run demo:prepare && concurrently --kill-others-on-fail -n merchant,auth,cloud,widget,web,seed \"npm run demo:merchant\" \"npm run demo:auth\" \"npm run demo:cloud\" \"npm run demo:widget\" \"npm run demo:web\" \"npm run demo:seed\"",
     "demo:prepare": "node apps/cloud/demo/clean.mjs && npm run build --workspace=apps/cloud/widget && cd apps/cloud/worker && worker-build --release && cd ../workflows && worker-build --release && cd ../web && CLOUDFLARE_ENV=demo PUBLIC_LH_DEMO=true PUBLIC_URL=http://localhost:4321 npm run build",
     "demo:merchant": "node apps/cloud/demo/server.mjs",

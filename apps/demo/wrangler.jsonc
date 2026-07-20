@@ -1,0 +1,14 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "lets-haggle-demo",
+  "compatibility_date": "2026-06-05",
+  "workers_dev": false,
+  "route": {
+    "pattern": "demo.lets-haggle.com",
+    "custom_domain": true,
+  },
+  "assets": {
+    "directory": "./public",
+    "html_handling": "drop-trailing-slash",
+  },
+}

@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Choose a Northline Studio creative programme and shape it together."
+    />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="theme-color" content="#f6f1e7" />
+    <title>Northline Studio · Annual programmes</title>
+    <link rel="icon" href="/favicon.svg" />
+    <link rel="stylesheet" href="/styles.css" />
+    <script defer src="/config.js"></script>
+    <script defer src="/page.js"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to the offer</a>
+    <header class="site-header">
+      <a class="wordmark" href="/" aria-label="Northline Studio home">
+        <span>NORTHLINE</span>
+        <i aria-hidden="true"></i>
+        <span>STUDIO</span>
+      </a>
+      <span class="availability">Annual programmes · 2026</span>
+    </header>
+
+    <main id="main">
+      <section class="programmes" aria-labelledby="programme-title">
+        <header class="programmes__header">
+          <div>
+            <p class="kicker">Northline annual partnerships</p>
+            <h1 id="programme-title">
+              Choose a package.<br />Shape it together.
+            </h1>
+          </div>
+          <p>
+            Select a starting package, then open a private haggle to change the
+            eligible terms.
+          </p>
+        </header>
+
+        <div class="programme-table">
+          <div
+            class="programme-list"
+            id="programme-list"
+            role="radiogroup"
+            aria-label="Pricing options"
+          >
+            <div class="loading-row">Loading programmes…</div>
+          </div>
+
+          <article class="selection" aria-live="polite">
+            <header class="selection__header">
+              <div>
+                <p class="kicker">Selected package</p>
+                <h2 id="selected-name">Preparing your package</h2>
+              </div>
+              <span id="selected-cadence" class="cadence">One time</span>
+            </header>
+            <p id="selected-description" class="selection__description"></p>
+            <div class="selection__total">
+              <div>
+                <span>Starting price</span>
+                <small id="selected-total-note"
+                  >Optional extras are not included.</small
+                >
+              </div>
+              <strong id="selected-total">£0</strong>
+            </div>
+            <div class="package-breakdown" id="selected-items"></div>
+            <div class="selection__actions">
+              <button
+                class="action action--primary"
+                type="button"
+                data-haggle
+                disabled
+              >
+                <span>Haggle with me</span>
+                <span aria-hidden="true">↔</span>
+              </button>
+            </div>
+            <p
+              class="widget-status"
+              data-widget-status
+              role="status"
+              hidden
+            ></p>
+            <p class="selection__promise">
+              Add optional extras or adjust eligible prices before you send one
+              complete proposal.
+            </p>
+          </article>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <span>Northline Studio · London</span>
+      <span>The listed package remains available</span>
+    </footer>
+  </body>
+</html>

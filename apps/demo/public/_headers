@@ -1,0 +1,22 @@
+/*
+  Strict-Transport-Security: max-age=31536000; includeSubDomains; preload
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: accelerometer=(), ambient-light-sensor=(), autoplay=(), bluetooth=(), camera=(), clipboard-read=(), clipboard-write=(), display-capture=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), midi=(), payment=(), usb=(), xr-spatial-tracking=()
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Resource-Policy: same-origin
+  Cache-Control: public, max-age=0, must-revalidate
+  Content-Security-Policy: default-src 'self'; base-uri 'self'; frame-ancestors 'none'; object-src 'none'; form-action 'self'; upgrade-insecure-requests; img-src 'self' data:; font-src 'self'; style-src 'self'; script-src 'self' https://haggle.lets-haggle.com https://challenges.cloudflare.com; connect-src 'self' https://haggle.lets-haggle.com wss://haggle.lets-haggle.com https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com
+
+/styles.css
+  Cache-Control: public, max-age=3600, must-revalidate
+
+/config.js
+  Cache-Control: public, max-age=0, must-revalidate
+
+/page.js
+  Cache-Control: public, max-age=3600, must-revalidate
+
+/favicon.svg
+  Cache-Control: public, max-age=31536000, immutable
