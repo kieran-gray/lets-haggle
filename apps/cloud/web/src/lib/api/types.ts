@@ -16,7 +16,10 @@ export interface ActiveOrg {
 
 export type StripeEnvironment = "sandbox" | "live";
 export type StripeConnectionState =
-  "pending" | "active" | "auth_error" | "disconnected";
+  | "pending"
+  | "active"
+  | "auth_error"
+  | "disconnected";
 export type StripeCatalogState = "syncing" | "ready" | "attention";
 
 export interface StripeCatalogSummary {

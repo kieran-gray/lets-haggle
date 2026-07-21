@@ -311,61 +311,92 @@ describe("participant command proxy", () => {
 });
 
 describe("one-time customer return", () => {
-  it("leaves GET side-effect free and exchanges only after confirmation", async () => {
-    const control = vi.fn(async (_url: string, _init?: RequestInit) =>
-      Response.json({
-        session_id: SESSION_ID,
-        organisation_id: "org_1",
-        customer_participant_id: "cus_1",
-        token_version: 2,
-      }),
-    );
-    const { env } = makeEnv(control);
-    const get = await worker.fetch(
-      new Request(
-        `https://haggle.example/resume/${SESSION_ID}?token=${RESUME_SECRET}`,
-      ),
-      env as never,
-    );
-    expect(get.status).toBe(200);
-    const page = await get.text();
-    expect(page).toContain("consumed only after you press continue");
-    expect(control).not.toHaveBeenCalled();
-    const confirmation = page.match(/name="confirmation" value="([^"]+)"/)?.[1];
-    expect(confirmation).toBeTruthy();
+  it.each([
+    ["same-origin", "https://haggle.example"],
+    ["opaque", "null"],
+  ])(
+    "leaves GET side-effect free and exchanges after %s confirmation",
+    async (_originKind, origin) => {
+      const control = vi.fn(async (_url: string, _init?: RequestInit) =>
+        Response.json({
+          session_id: SESSION_ID,
+          organisation_id: "org_1",
+          customer_participant_id: "cus_1",
+          token_version: 2,
+        }),
+      );
+      const { env } = makeEnv(control);
+      const get = await worker.fetch(
+        new Request(
+          `https://haggle.example/resume/${SESSION_ID}?token=${RESUME_SECRET}`,
+        ),
+        env as never,
+      );
+      expect(get.status).toBe(200);
+      const page = await get.text();
+      expect(page).toContain("consumed only after you press continue");
+      expect(control).not.toHaveBeenCalled();
+      const confirmation = page.match(
+        /name="confirmation" value="([^"]+)"/,
+      )?.[1];
+      expect(confirmation).toBeTruthy();
 
+      const post = await worker.fetch(
+        new Request(`https://haggle.example/resume/${SESSION_ID}/confirm`, {
+          method: "POST",
+          headers: {
+            Origin: origin,
+            "Content-Type": "application/x-www-form-urlencoded",
+          },
+          body: new URLSearchParams({
+            token: RESUME_SECRET,
+            confirmation: confirmation ?? "",
+          }),
+        }),
+        env as never,
+      );
+      expect(post.status).toBe(200);
+      const resumed = await post.text();
+      expect(resumed).toContain("/v1/resume.js");
+      expect(resumed).not.toContain(RESUME_SECRET);
+      expect(control).toHaveBeenCalledOnce();
+      const [, init] = control.mock.calls[0];
+      const command = JSON.parse(String(init?.body)) as {
+        command_id: string;
+        resume_secret_hash: string;
+      };
+      expect(command.command_id).toMatch(/^resume:/);
+      expect(command.resume_secret_hash).not.toBe(RESUME_SECRET);
+      expect(
+        decodeClaims(resumed.match(/"participant_token":"([^"]+)"/)?.[1] ?? ""),
+      ).toMatchObject({
+        session_id: SESSION_ID,
+        participant_id: "cus_1",
+        token_version: 2,
+      });
+    },
+  );
+
+  it("blocks an explicit foreign origin before consuming the return link", async () => {
+    const control = vi.fn();
+    const { env } = makeEnv(control);
     const post = await worker.fetch(
       new Request(`https://haggle.example/resume/${SESSION_ID}/confirm`, {
         method: "POST",
         headers: {
-          Origin: "https://haggle.example",
+          Origin: "https://mail.example",
           "Content-Type": "application/x-www-form-urlencoded",
         },
         body: new URLSearchParams({
           token: RESUME_SECRET,
-          confirmation: confirmation ?? "",
+          confirmation: "unused",
         }),
       }),
       env as never,
     );
-    expect(post.status).toBe(200);
-    const resumed = await post.text();
-    expect(resumed).toContain("/v1/resume.js");
-    expect(resumed).not.toContain(RESUME_SECRET);
-    expect(control).toHaveBeenCalledOnce();
-    const [, init] = control.mock.calls[0];
-    const command = JSON.parse(String(init?.body)) as {
-      command_id: string;
-      resume_secret_hash: string;
-    };
-    expect(command.command_id).toMatch(/^resume:/);
-    expect(command.resume_secret_hash).not.toBe(RESUME_SECRET);
-    expect(
-      decodeClaims(resumed.match(/"participant_token":"([^"]+)"/)?.[1] ?? ""),
-    ).toMatchObject({
-      session_id: SESSION_ID,
-      participant_id: "cus_1",
-      token_version: 2,
-    });
+
+    expect(post.status).toBe(403);
+    await expect(post.text()).resolves.toBe("Cross-origin request blocked");
+    expect(control).not.toHaveBeenCalled();
   });
 });

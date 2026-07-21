@@ -78,7 +78,7 @@ export async function resumeSession(
       '<main class="card"><div class="mark"></div><h1>Return link unavailable</h1><p>Open the merchant offer again to continue.</p></main>',
     );
   const origin = request.headers.get("Origin");
-  if (origin && origin !== new URL(request.url).origin)
+  if (origin && origin !== "null" && origin !== new URL(request.url).origin)
     return new Response("Cross-origin request blocked", { status: 403 });
   let form: FormData;
   try {

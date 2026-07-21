@@ -18,10 +18,10 @@ pressing "Accept and continue to checkout."
 
 ## Participants
 
-| Role       | Identity                                                                                   |
-| ---------- | ------------------------------------------------------------------------------------------ |
-| `customer` | Random participant ID plus a scoped session token issued after the Turnstile-gated request |
-| `owner`    | Clerk user ID copied from the offer's immutable creator ID                                 |
+| Role       | Identity                                                                                      |
+| ---------- | --------------------------------------------------------------------------------------------- |
+| `customer` | Random participant ID plus a scoped session token issued after the Turnstile-gated request    |
+| `owner`    | Clerk user ID copied from the offer's immutable creator ID                                    |
 | `system`   | Signed internal caller limited to initialization, expiry, notification, and Checkout commands |
 
 The owner invite URL is only a route. It carries no authorization. The dashboard
@@ -161,17 +161,17 @@ quietly changing one customer's floor.
 aggregate. It freezes the authoritative Offer snapshot and produces the
 process-manager effect that invokes the first command below.
 
-| Command                              | Actor             | Key checks                                                                           |
-| ------------------------------------ | ----------------- | ------------------------------------------------------------------------------------ |
-| `InitializeHaggleSession`            | system effect     | creating state, matching session ID, complete authorized snapshot                    |
-| `ResumeCustomerSession`              | system boundary   | one-time resume hash, unexpired, unused, matching session                            |
-| `MakeCounterProposal`                | customer or owner | actor identity, current turn, expected session version, policy-valid complete basket |
-| `AcceptProposal`                     | customer or owner | recipient role, exact current proposal version, expected session version             |
-| `DeclineHaggleSession`               | customer or owner | active state and actor permissions                                                   |
-| `RecordNotificationDelivery`         | system            | stable message ID, notification type, acceptance, and safe reason code                |
-| `RecordCheckoutPrepared`             | system            | matching agreement version, connected account, amount, and idempotency key           |
-| `RecordCheckoutAttention`            | system            | matching agreement and safe public reason code                                       |
-| `ExpireHaggleSession`                | system alarm      | stored deadline has passed                                                           |
+| Command                      | Actor             | Key checks                                                                           |
+| ---------------------------- | ----------------- | ------------------------------------------------------------------------------------ |
+| `InitializeHaggleSession`    | system effect     | creating state, matching session ID, complete authorized snapshot                    |
+| `ResumeCustomerSession`      | system boundary   | one-time resume hash, unexpired, unused, matching session                            |
+| `MakeCounterProposal`        | customer or owner | actor identity, current turn, expected session version, policy-valid complete basket |
+| `AcceptProposal`             | customer or owner | recipient role, exact current proposal version, expected session version             |
+| `DeclineHaggleSession`       | customer or owner | active state and actor permissions                                                   |
+| `RecordNotificationDelivery` | system            | stable message ID, notification type, acceptance, and safe reason code               |
+| `RecordCheckoutPrepared`     | system            | matching agreement version, connected account, amount, and idempotency key           |
+| `RecordCheckoutAttention`    | system            | matching agreement and safe public reason code                                       |
+| `ExpireHaggleSession`        | system alarm      | stored deadline has passed                                                           |
 
 Every mutating Haggle wire command carries a unique command ID. Session creation
 uses a stable request ID, and Offer mutations use their aggregate identity plus
@@ -270,8 +270,16 @@ expired, require both parties to agree again.
 ## Reconnect and notification behavior
 
 - Reconnect always starts with `GetSessionSnapshot`.
-- The initial owner notification is deduplicated by session and request key. It
-  links to the active session immediately and contains no full customer address.
+- Customer realtime explicitly negotiates the `lets-haggle` WebSocket
+  subprotocol and replaces a potentially stale socket when the browser returns
+  online or the page becomes visible.
+- An initial or reconnected customer snapshot only replaces local state when its
+  `session_version` is newer. Duplicate and stale snapshots do not reset a draft
+  the customer is editing.
+- Session initialization updates the owner inbox but does not send an owner email
+  because the customer has the next action.
+- A customer counter sends the owner a deduplicated notification linked to the
+  active session without exposing the full customer address.
 - A notification says whose turn it is and links to the route, but does not contain
   a bearer credential for the owner.
 - Customer email contains a single-use resume exchange token. A first-party

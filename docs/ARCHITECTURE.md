@@ -271,9 +271,7 @@ sequenceDiagram
     S->>S: Commit active HaggleSessionInitialized
     S->>Org: ConfirmHaggleSessionInitialized effect
     S->>Q: SendCustomerSessionResume effect
-    S->>Q: SendOwnerSessionNotification effect
-    Q->>WF: Idempotent notification jobs
-    WF->>M: Owner notification with authenticated dashboard route
+    Q->>WF: Idempotent customer notification job
     WF->>M: Customer one-time resume link
     WF->>S: RecordNotificationDelivery with accepted result
     C->>A: Join with scoped customer token
@@ -291,11 +289,12 @@ contains the exact frozen snapshot.
 
 The event belongs to a short-lived SessionRequest aggregate, not the Offer
 aggregate. Its process-manager effect initializes the Session DO with a stable
-idempotency key. The owner inbox can show `initializing` from the request event,
-but external notification waits until `HaggleSessionInitialized` exists. That
-event starts the session on the customer's turn, so both participants can
-negotiate immediately. The owner can then open the Clerk-protected route. Any
-masked address is labelled as customer supplied and unverified.
+idempotency key. The owner inbox can show `initializing` from the request event
+and becomes active after `HaggleSessionInitialized`. Initialization starts the
+session on the customer's turn and sends only the customer resume email. The
+owner receives an email with the Clerk-protected route after a customer counter
+makes the session actionable. Any masked address is labelled as customer
+supplied and unverified.
 
 The customer email is not an authentication factor in the MVP. The initial widget
 receives a scoped participant token after the strong request succeeds. The emailed
@@ -404,7 +403,7 @@ The process manager may send queue messages through its tested effect ledger.
 External network work happens in the stripped Workflows Worker:
 
 - customer resume and turn email delivery
-- initial owner session notification
+- actionable owner counter notifications
 - Stripe catalog reads and Checkout creation
 
 Turnstile and Clerk remain ingress concerns because the request needs their
@@ -416,7 +415,8 @@ Instrument only what helps the demo and debugging:
 
 - organisation offer-read and origin-decision latency
 - email submit to active Session DO initialization
-- Session DO initialization to both notification deliveries
+- Session DO initialization to customer resume delivery
+- customer counter to owner notification delivery
 - command to synchronized snapshot on both clients
 - second-party acceptance to Checkout-ready URL
 - Checkout preparation latency and attention reason

@@ -150,6 +150,12 @@ impl WorkerNangoClient {
             .set("Content-Type", "application/x-www-form-urlencoded")
             .map_err(|error| NangoError::RequestFailed(error.to_string()))?;
         headers
+            .set(
+                &forwarded_header("Content-Type"),
+                "application/x-www-form-urlencoded",
+            )
+            .map_err(|error| NangoError::RequestFailed(error.to_string()))?;
+        headers
             .set(&forwarded_header("Idempotency-Key"), idempotency_key)
             .map_err(|error| NangoError::RequestFailed(error.to_string()))?;
         let mut init = RequestInit::new();
@@ -338,5 +344,10 @@ mod tests {
             forwarded_header("Idempotency-Key"),
             "nango-proxy-idempotency-key"
         );
+    }
+
+    #[test]
+    fn proxy_prefixes_the_stripe_content_type_header() {
+        assert_eq!(forwarded_header("Content-Type"), "nango-proxy-content-type");
     }
 }

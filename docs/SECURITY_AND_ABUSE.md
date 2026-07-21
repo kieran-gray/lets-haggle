@@ -120,11 +120,13 @@ Recommended flow:
    participant ID, role, and token version.
 5. Generate a 256-bit random resume token, store only its hash, and give it a short
    expiry.
-6. Enqueue one owner notification with a Clerk-protected route and one customer
-   acknowledgement with a single-use resume link.
-7. Let the customer negotiate immediately in the originating widget. Email
+6. Enqueue one customer acknowledgement with a single-use resume link. Update the
+   owner inbox without sending an owner email while the customer has the turn.
+7. Send the owner a notification with a Clerk-protected route after a customer
+   counter makes the session actionable.
+8. Let the customer negotiate immediately in the originating widget. Email
    delivery and link consumption are not activation gates.
-8. If the resume link is used, confirm with a first-party POST, consume the secret,
+9. If the resume link is used, confirm with a first-party POST, consume the secret,
    rotate the participant token version, and redirect to a clean URL.
 
 Do not place the email in a URL, DO name, log field, analytics event, or raw
@@ -181,7 +183,7 @@ Suggested product rules:
 - one active session per offer and submitted-email HMAC by default
 - a resume-link send cooldown and daily email-send cap
 - per-offer and per-account concurrent-session caps
-- deduplicate the initial owner notification by session ID and request key
+- deduplicate owner counter notifications by session ID, proposal version, and channel
 - maximum proposals and maximum session lifetime
 - maximum items, quantities, note length, and serialized command size
 - progressive delay or block after repeated out-of-policy offers

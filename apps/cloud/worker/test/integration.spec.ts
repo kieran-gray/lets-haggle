@@ -833,6 +833,27 @@ describe("Worker", () => {
         current_proposal: { proposal_version: 1, total: 24_900 },
       });
 
+      const customerRealtime = await SELF.fetch(
+        `http://example.com/api/v1/internal/haggles/${sessionId}/connect`,
+        {
+          method: "GET",
+          headers: {
+            Upgrade: "websocket",
+            "Sec-WebSocket-Protocol": "lets-haggle",
+            "X-Lets-Haggle-Gateway": "test-gateway-secret-32-bytes-long",
+            "X-Lets-Haggle-Organisation": "org_test",
+            "X-Lets-Haggle-Participant": participantId,
+            "X-Lets-Haggle-Token-Version": "1",
+          },
+        },
+      );
+      expect(customerRealtime.status).toBe(101);
+      expect(customerRealtime.headers.get("Sec-WebSocket-Protocol")).toBe(
+        "lets-haggle",
+      );
+      customerRealtime.webSocket?.accept();
+      customerRealtime.webSocket?.close(1000, "Test complete");
+
       const customerCounter = await customerCommand("MakeCounterProposal", {
         command_id: "customer-counter-1",
         expected_session_version: 1,

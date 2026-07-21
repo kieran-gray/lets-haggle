@@ -99,6 +99,19 @@ pub async fn consume(
             let checkout_url = session
                 .url
                 .ok_or_else(|| terminal("Stripe Checkout URL is missing", "checkout_response"))?;
+            if !is_checkout_session_url(&checkout_url) {
+                let outcome = terminal(
+                    "Stripe Checkout URL is not a valid HTTPS URL",
+                    "checkout_response",
+                );
+                record_attention(
+                    env,
+                    job,
+                    outcome.reason_code().unwrap_or("checkout_response"),
+                )
+                .await?;
+                return Err(outcome);
+            }
             record_prepared(env, job, session.id, checkout_url).await
         }
         Err(error) if error.is_retryable() => Err(retryable(format!(
@@ -203,6 +216,12 @@ fn is_checkout_return_url(value: &str) -> bool {
                 rest.is_empty() || rest.starts_with(':') || rest.starts_with('/')
             })
         })
+}
+
+fn is_checkout_session_url(value: &str) -> bool {
+    value.len() <= 2_048
+        && !value.bytes().any(|byte| byte.is_ascii_whitespace())
+        && value.starts_with("https://")
 }
 
 async fn resolve_stripe_binding(
@@ -381,7 +400,7 @@ fn terminal(message: impl Into<String>, reason_code: impl Into<String>) -> Check
 mod tests {
     use lets_haggle_cloud_core::{BillingMode, StripeCheckoutJob, StripeCheckoutLineItem};
 
-    use super::checkout_request;
+    use super::{checkout_request, is_checkout_session_url};
 
     fn job() -> StripeCheckoutJob {
         StripeCheckoutJob {
@@ -421,5 +440,17 @@ mod tests {
         let mut invalid = job();
         invalid.line_items[0].unit_amount = 0;
         assert!(checkout_request(&invalid).is_err());
+    }
+
+    #[test]
+    fn accepts_long_opaque_checkout_session_urls() {
+        let checkout_url = format!(
+            "https://checkout.stripe.com/c/pay/cs_test_123#{}",
+            "x".repeat(700)
+        );
+        assert!(is_checkout_session_url(&checkout_url));
+        assert!(!is_checkout_session_url(
+            "http://checkout.stripe.com/c/pay/cs_test_123"
+        ));
     }
 }

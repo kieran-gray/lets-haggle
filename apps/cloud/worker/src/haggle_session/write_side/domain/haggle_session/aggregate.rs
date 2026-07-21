@@ -494,18 +494,36 @@ impl Aggregate for HaggleSession {
                     .checkout
                     .as_ref()
                     .ok_or(HaggleSessionError::SessionClosed)?;
-                if session.lifecycle != HaggleLifecycle::Agreed
-                    || agreement.agreement_version != agreement_version
-                    || expected.mode != OfferCheckoutMode::StripeHosted
-                    || expected.status != CheckoutStatus::Preparing
-                    || session.checkout_attempt != attempt
-                    || session.checkout_connected_account_id.as_deref()
-                        != Some(connected_account_id.as_str())
-                    || session.checkout_idempotency_key.as_deref() != Some(idempotency_key.as_str())
-                    || !is_checkout_return_url(&checkout_url)
-                    || stripe_checkout_session_id.is_empty()
+                let conflict = if session.lifecycle != HaggleLifecycle::Agreed {
+                    Some("the agreed lifecycle")
+                } else if agreement.agreement_version != agreement_version {
+                    Some("the agreement version")
+                } else if expected.mode != OfferCheckoutMode::StripeHosted {
+                    Some("the checkout mode")
+                } else if !matches!(
+                    expected.status,
+                    CheckoutStatus::Preparing | CheckoutStatus::Attention
+                ) {
+                    Some("the checkout status")
+                } else if session.checkout_attempt != attempt {
+                    Some("the checkout attempt")
+                } else if session.checkout_connected_account_id.as_deref()
+                    != Some(connected_account_id.as_str())
                 {
-                    return Err(HaggleSessionError::ProposalConflict);
+                    Some("the connected account")
+                } else if session.checkout_idempotency_key.as_deref()
+                    != Some(idempotency_key.as_str())
+                {
+                    Some("the idempotency key")
+                } else if !is_checkout_session_url(&checkout_url) {
+                    Some("a valid Checkout Session URL")
+                } else if stripe_checkout_session_id.is_empty() {
+                    Some("a Checkout Session ID")
+                } else {
+                    None
+                };
+                if let Some(field) = conflict {
+                    return Err(HaggleSessionError::CheckoutConflict(field));
                 }
                 session.session_version += 1;
                 session.stripe_checkout_session_id = Some(stripe_checkout_session_id.clone());
@@ -541,13 +559,24 @@ impl Aggregate for HaggleSession {
                     .agreement
                     .as_ref()
                     .ok_or(HaggleSessionError::SessionClosed)?;
+                let expected = session
+                    .checkout
+                    .as_ref()
+                    .ok_or(HaggleSessionError::SessionClosed)?;
                 if session.lifecycle != HaggleLifecycle::Agreed
                     || agreement.agreement_version != agreement_version
+                    || expected.mode != OfferCheckoutMode::StripeHosted
                     || session.checkout_attempt != attempt
                     || reason_code.is_empty()
                     || reason_code.len() > 120
                 {
                     return Err(HaggleSessionError::ProposalConflict);
+                }
+                if matches!(
+                    expected.status,
+                    CheckoutStatus::Ready | CheckoutStatus::Attention
+                ) {
+                    return Ok(Vec::new());
                 }
                 session.session_version += 1;
                 session.checkout = Some(CheckoutHandoff {
@@ -734,6 +763,12 @@ fn is_checkout_return_url(value: &str) -> bool {
                 rest.is_empty() || rest.starts_with(':') || rest.starts_with('/')
             })
         })
+}
+
+fn is_checkout_session_url(value: &str) -> bool {
+    value.len() <= 2_048
+        && !value.bytes().any(|byte| byte.is_ascii_whitespace())
+        && value.starts_with("https://")
 }
 
 pub fn checkout_idempotency_key(

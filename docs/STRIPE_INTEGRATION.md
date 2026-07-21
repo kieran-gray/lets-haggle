@@ -189,11 +189,13 @@ POST https://api.nango.dev/proxy/v1/checkout/sessions
 Provider-Config-Key: {connection.provider_config_key}
 Connection-Id: {nango_connection_id}
 Content-Type: application/x-www-form-urlencoded
+nango-proxy-content-type: application/x-www-form-urlencoded
 nango-proxy-idempotency-key: {stable_checkout_key}
 ```
 
-Nango replaces its own Authorization header with the merchant OAuth credential
-and forwards the prefixed idempotency header to Stripe. There is no platform
+The unprefixed content type tells Nango how to read the request. Nango replaces
+its own Authorization header with the merchant OAuth credential and forwards the
+prefixed content type and idempotency headers to Stripe. There is no platform
 Stripe secret and no `Stripe-Account` header.
 
 The Checkout form uses inline `price_data`:
@@ -240,8 +242,17 @@ Merchant-attention failures:
 - rejected Product, currency, cadence, or amount;
 - a successful response without a Checkout URL.
 
+The returned hosted Checkout URL is a different contract from the merchant's
+success and cancel URLs. It may contain Stripe's opaque fragment or use a Stripe
+custom domain, so the control plane accepts a whitespace-free HTTPS URL up to
+2,048 characters rather than applying the 500-character merchant return-URL
+limit.
+
 An attention result never changes the agreement. It records a safe reason code
-and leaves payment resolution with the merchant.
+and leaves payment resolution with the merchant. Replaying the same frozen job
+after correcting the integration may move that same attempt from attention to
+ready, but it cannot change the agreement, account, attempt, or idempotency key.
+A late attention result cannot replace an already ready Checkout handoff.
 
 ## Authenticated agreement handoff
 

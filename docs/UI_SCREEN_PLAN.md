@@ -554,7 +554,7 @@ separation visible in frontend invalidation as well as domain logic.
 | Set policy, terms, and allowed origins   | Offer flow                        | `OfferWorkbenchReadModel`                |
 | Activate, pause, or retire an offer      | Offer Workbench and Offer library | workbench and library views              |
 | Submit email and Turnstile               | Customer launcher dialog          | initializing, then active customer view  |
-| Receive and open instant owner alert     | Email deep link, Haggle inbox     | `OwnerInboxView`, then `OwnerHaggleView` |
+| Receive and open actionable owner alert  | Email deep link, Haggle inbox     | `OwnerInboxView`, then `OwnerHaggleView` |
 | Receive or resend customer resume link   | Active customer session           | `CustomerHaggleView`                     |
 | Make a customer or owner counteroffer    | Role-specific negotiation room    | role-specific session view               |
 | Accept the exact current proposal        | Role-specific negotiation room    | agreement in both role-specific views    |

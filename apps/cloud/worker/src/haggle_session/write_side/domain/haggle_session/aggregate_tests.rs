@@ -145,6 +145,43 @@ fn initialized() -> (HaggleSession, Vec<HaggleSessionEvent>) {
     (session, events)
 }
 
+fn stripe_hosted_agreed() -> HaggleSession {
+    let mut initialization = initialization();
+    initialization.public_offer.checkout_mode = OfferCheckoutMode::StripeHosted;
+    initialization.private_offer_configuration.checkout = OfferCheckoutConfiguration {
+        mode: OfferCheckoutMode::StripeHosted,
+        stripe_connection_id: Some(uuid::Uuid::now_v7()),
+        stripe_connected_account_id: Some("acct_123".into()),
+        success_url: Some("https://merchant.example/checkout/success".into()),
+        cancel_url: Some("https://merchant.example/checkout/cancel".into()),
+    };
+    for item in &mut initialization.private_offer_configuration.catalog_snapshot {
+        item.stripe_product_id = Some(format!("prod_{}", item.item_id));
+    }
+    let events = HaggleSession::handle_command(
+        None,
+        HaggleSessionDomainCommand::Initialize(Box::new(initialization)),
+    )
+    .expect("initialize Stripe-hosted session");
+    let session: HaggleSession =
+        apply_events(None, &events).expect("initialized Stripe-hosted session");
+    let current = session.current_proposal().clone();
+    let events = HaggleSession::handle_command(
+        Some(&session),
+        HaggleSessionDomainCommand::Accept {
+            aggregate_id: session.aggregate_id,
+            actor: ParticipantRole::Customer,
+            command_id: "accept_stripe".into(),
+            expected_session_version: session.session_version,
+            proposal_version: current.proposal_version,
+            terms_hash: current.terms_hash,
+            occurred_at: "2026-07-16T12:05:00Z".into(),
+        },
+    )
+    .expect("accept Stripe-hosted proposal");
+    apply_events(Some(session), &events).expect("agreed Stripe-hosted session")
+}
+
 #[test]
 fn initialization_starts_with_the_baseline_and_keeps_add_ons_available() {
     let (session, _) = initialized();
@@ -269,6 +306,145 @@ fn checkout_return_urls_allow_https_and_explicit_loopback_hosts() {
     assert!(is_checkout_return_url("http://127.0.0.1:8790"));
     assert!(!is_checkout_return_url("http://merchant.example/checkout"));
     assert!(!is_checkout_return_url("http://localhost.example/checkout"));
+}
+
+#[test]
+fn checkout_session_urls_allow_opaque_stripe_fragments_beyond_return_url_limits() {
+    let checkout_url = format!(
+        "https://checkout.stripe.com/c/pay/cs_test_123#{}",
+        "x".repeat(700)
+    );
+    assert!(!is_checkout_return_url(&checkout_url));
+    assert!(is_checkout_session_url(&checkout_url));
+    assert!(!is_checkout_session_url(
+        "http://checkout.stripe.com/c/pay/cs_test_123"
+    ));
+    assert!(!is_checkout_session_url(
+        "https://checkout.stripe.com/c/pay/cs_test_123 bad"
+    ));
+    assert!(!is_checkout_session_url(&format!(
+        "https://checkout.stripe.com/c/pay/{}",
+        "x".repeat(2_048)
+    )));
+}
+
+#[test]
+fn same_checkout_attempt_can_recover_from_attention() {
+    let agreed = stripe_hosted_agreed();
+    let agreement_version = agreed
+        .agreement
+        .as_ref()
+        .expect("agreement")
+        .agreement_version;
+    let attempt = agreed.checkout_attempt;
+    let connected_account_id = agreed
+        .checkout_connected_account_id
+        .clone()
+        .expect("connected account");
+    let idempotency_key = agreed
+        .checkout_idempotency_key
+        .clone()
+        .expect("idempotency key");
+    let notification = HaggleSession::handle_command(
+        Some(&agreed),
+        HaggleSessionDomainCommand::RecordNotification {
+            aggregate_id: agreed.aggregate_id,
+            command_id: "customer_notification_after_agreement".into(),
+            message_id: "message_after_agreement".into(),
+            notification_kind: "customer".into(),
+            accepted: true,
+            reason_code: None,
+            occurred_at: "2026-07-16T12:05:30Z".into(),
+        },
+    )
+    .expect("record notification after agreement");
+    let agreed = apply_events(Some(agreed), &notification).expect("notified agreement state");
+    assert_eq!(agreed.session_version, agreement_version);
+    let attention = HaggleSession::handle_command(
+        Some(&agreed),
+        HaggleSessionDomainCommand::RecordCheckoutAttention {
+            aggregate_id: agreed.aggregate_id,
+            command_id: "checkout_attention".into(),
+            agreement_version,
+            attempt,
+            reason_code: "checkout_configuration".into(),
+            occurred_at: "2026-07-16T12:06:00Z".into(),
+        },
+    )
+    .expect("record Checkout attention");
+    let attention = apply_events(Some(agreed), &attention).expect("Checkout attention state");
+    assert_eq!(
+        attention.checkout.as_ref().map(|checkout| checkout.status),
+        Some(CheckoutStatus::Attention)
+    );
+
+    assert!(matches!(
+        HaggleSession::handle_command(
+            Some(&attention),
+            HaggleSessionDomainCommand::RecordCheckoutPrepared {
+                aggregate_id: attention.aggregate_id,
+                command_id: "checkout_prepared_wrong_key".into(),
+                agreement_version,
+                attempt,
+                connected_account_id: connected_account_id.clone(),
+                stripe_checkout_session_id: "cs_test_123".into(),
+                checkout_url: "https://checkout.stripe.com/c/pay/cs_test_123".into(),
+                idempotency_key: "wrong_key".into(),
+                occurred_at: "2026-07-16T12:07:00Z".into(),
+            },
+        ),
+        Err(HaggleSessionError::CheckoutConflict("the idempotency key"))
+    ));
+    let checkout_url = format!(
+        "https://checkout.stripe.com/c/pay/cs_test_123#{}",
+        "x".repeat(700)
+    );
+    let prepared = HaggleSession::handle_command(
+        Some(&attention),
+        HaggleSessionDomainCommand::RecordCheckoutPrepared {
+            aggregate_id: attention.aggregate_id,
+            command_id: "checkout_prepared".into(),
+            agreement_version,
+            attempt,
+            connected_account_id,
+            stripe_checkout_session_id: "cs_test_123".into(),
+            checkout_url: checkout_url.clone(),
+            idempotency_key,
+            occurred_at: "2026-07-16T12:07:00Z".into(),
+        },
+    )
+    .expect("recover the same Checkout attempt");
+    let ready = apply_events(Some(attention), &prepared).expect("Checkout ready state");
+    assert_eq!(
+        ready.checkout.as_ref().map(|checkout| checkout.status),
+        Some(CheckoutStatus::Ready)
+    );
+    assert_eq!(
+        ready.stripe_checkout_session_id.as_deref(),
+        Some("cs_test_123")
+    );
+    assert_eq!(
+        ready
+            .checkout
+            .as_ref()
+            .and_then(|checkout| checkout.checkout_url.as_deref()),
+        Some(checkout_url.as_str())
+    );
+    assert!(
+        HaggleSession::handle_command(
+            Some(&ready),
+            HaggleSessionDomainCommand::RecordCheckoutAttention {
+                aggregate_id: ready.aggregate_id,
+                command_id: "late_checkout_attention".into(),
+                agreement_version,
+                attempt,
+                reason_code: "checkout_configuration".into(),
+                occurred_at: "2026-07-16T12:08:00Z".into(),
+            },
+        )
+        .expect("ignore attention after Checkout is ready")
+        .is_empty()
+    );
 }
 
 fn customer_counter() -> ProposalInput {

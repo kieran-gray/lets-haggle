@@ -3,7 +3,10 @@ import type { CustomerCommand, CustomerSession, DraftItem } from "./contracts";
 import { createDraft } from "./draft";
 import { lockPage, trapFocus } from "./app/dialog";
 import { createEntryView } from "./app/entry-view";
-import { createRealtimeConnection } from "./app/realtime";
+import {
+  createRealtimeConnection,
+  isNewerRealtimeSnapshot,
+} from "./app/realtime";
 import { createSessionView } from "./app/session-view";
 import { APP_CSS } from "./app/styles";
 import { el, loadFont, notice } from "./app/ui";
@@ -140,9 +143,9 @@ export function mount(opts: MountOptions): WidgetApi {
       opts.config.realtime !== false &&
       Boolean(
         entry &&
-        open &&
-        session &&
-        ["active", "agreed"].includes(session.lifecycle),
+          open &&
+          session &&
+          ["active", "agreed"].includes(session.lifecycle),
       ),
     createSocket: () => {
       if (!entry) throw new Error("A participant session is required");
@@ -161,7 +164,14 @@ export function mount(opts: MountOptions): WidgetApi {
           type?: string;
           data?: CustomerSession;
         };
-        if (message.type === "snapshot" && message.data) {
+        if (
+          message.type === "snapshot" &&
+          message.data &&
+          isNewerRealtimeSnapshot(
+            session?.session_version,
+            message.data.session_version,
+          )
+        ) {
           session = message.data;
           resetDraft();
           renderSession();

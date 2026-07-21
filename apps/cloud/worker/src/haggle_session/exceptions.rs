@@ -36,9 +36,9 @@ impl From<HaggleSessionError> for AppError {
                 Self::NotFound(error.to_string())
             }
             HaggleSessionError::Forbidden => Self::Forbidden(error.to_string()),
-            HaggleSessionError::VersionConflict | HaggleSessionError::ProposalConflict => {
-                Self::Conflict(error.to_string())
-            }
+            HaggleSessionError::VersionConflict
+            | HaggleSessionError::ProposalConflict
+            | HaggleSessionError::CheckoutConflict(_) => Self::Conflict(error.to_string()),
             HaggleSessionError::SessionClosed | HaggleSessionError::InvalidResumeSecret => {
                 Self::Gone(error.to_string())
             }

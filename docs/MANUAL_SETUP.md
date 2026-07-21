@@ -372,8 +372,9 @@ npm run deploy --workspace=apps/cloud/web
 - [ ] Load `/v1/embed.js` on the merchant page using the generated offer ID.
 - [ ] Start a customer session from a separate private browser.
 - [ ] Confirm the customer resume email arrives.
-- [ ] Confirm the owner notification arrives.
-- [ ] Exchange counterproposals from both browsers.
+- [ ] Confirm the owner inbox updates without sending an owner email.
+- [ ] Submit a customer counter and confirm one owner notification arrives.
+- [ ] Continue exchanging counterproposals from both browsers.
 - [ ] Refresh and reconnect both browsers without losing state.
 - [ ] Accept one exact proposal.
 - [ ] For Stripe-hosted handoff, open Checkout and confirm the connected account,

@@ -6,7 +6,7 @@ use lets_haggle_cloud_core::jobs::{
     OwnerSessionNotificationJob, StripeCheckoutJob, StripeCheckoutLineItem,
 };
 use lets_haggle_cloud_core::{
-    ApiCommand, CheckoutStatus, HaggleSessionSummary, OfferCheckoutMode, ParticipantRole,
+    ApiCommand, CheckoutStatus, HaggleSessionSummary, OfferCheckoutMode, ParticipantRole, Proposal,
     SessionRequestCommand,
 };
 use lets_haggle_event_sourcing_rs::{Aggregate, EventStoreTrait};
@@ -90,74 +90,47 @@ impl<E: EffectExecutor> ProcessManager<E> {
             idempotency_key: IdempotencyKey::for_effect(session_id, sequence, "record_summary"),
         });
 
-        match &event.kind {
-            HaggleSessionEventKind::Initialized => {
-                let customer_key = format!("{session_id}:{sequence}:customer_resume");
-                effects.push(Effect::SendNotification {
-                    message: NotificationQueueMessage::CustomerSessionResume(
-                        CustomerSessionResumeJob {
-                            session_id: session_id.to_string(),
-                            organisation_id: organisation_id.clone(),
-                            customer_contact_email_ciphertext: initialization
-                                .customer_contact_email_ciphertext
-                                .clone(),
-                            customer_resume_secret_ciphertext: initialization
-                                .customer_resume_secret_ciphertext
-                                .clone(),
-                            customer_contact_display: initialization
-                                .customer_contact_display
-                                .clone(),
-                            offer_name: initialization.public_offer.name.clone(),
-                            message_id: format!("haggle:{customer_key}"),
-                            idempotency_key: customer_key.clone(),
-                        },
-                    ),
-                    idempotency_key: IdempotencyKey(customer_key),
-                });
-                let owner_key = format!("{session_id}:{sequence}:owner_initial");
-                effects.push(Effect::SendNotification {
-                    message: NotificationQueueMessage::OwnerSessionNotification(
-                        OwnerSessionNotificationJob {
-                            session_id: session_id.to_string(),
-                            organisation_id: organisation_id.clone(),
-                            owner_user_id: initialization.owner_user_id.clone(),
-                            customer_contact_display: initialization
-                                .customer_contact_display
-                                .clone(),
-                            offer_name: initialization.public_offer.name.clone(),
-                            total: event.snapshot.current_proposal.total,
-                            currency: initialization.public_offer.currency.clone(),
-                            message_id: format!("haggle:{owner_key}"),
-                            idempotency_key: owner_key.clone(),
-                        },
-                    ),
-                    idempotency_key: IdempotencyKey(owner_key),
-                });
-            }
-            HaggleSessionEventKind::CounterProposed { proposal }
-                if proposal.proposer == ParticipantRole::Customer =>
-            {
-                let owner_key = format!("{session_id}:{sequence}:owner_counter");
-                effects.push(Effect::SendNotification {
-                    message: NotificationQueueMessage::OwnerSessionNotification(
-                        OwnerSessionNotificationJob {
-                            session_id: session_id.to_string(),
-                            organisation_id: organisation_id.clone(),
-                            owner_user_id: initialization.owner_user_id.clone(),
-                            customer_contact_display: initialization
-                                .customer_contact_display
-                                .clone(),
-                            offer_name: initialization.public_offer.name.clone(),
-                            total: proposal.total,
-                            currency: proposal.currency.clone(),
-                            message_id: format!("haggle:{owner_key}"),
-                            idempotency_key: owner_key.clone(),
-                        },
-                    ),
-                    idempotency_key: IdempotencyKey(owner_key),
-                });
-            }
-            _ => {}
+        if matches!(&event.kind, HaggleSessionEventKind::Initialized) {
+            let customer_key = format!("{session_id}:{sequence}:customer_resume");
+            effects.push(Effect::SendNotification {
+                message: NotificationQueueMessage::CustomerSessionResume(
+                    CustomerSessionResumeJob {
+                        session_id: session_id.to_string(),
+                        organisation_id: organisation_id.clone(),
+                        customer_contact_email_ciphertext: initialization
+                            .customer_contact_email_ciphertext
+                            .clone(),
+                        customer_resume_secret_ciphertext: initialization
+                            .customer_resume_secret_ciphertext
+                            .clone(),
+                        customer_contact_display: initialization.customer_contact_display.clone(),
+                        offer_name: initialization.public_offer.name.clone(),
+                        message_id: format!("haggle:{customer_key}"),
+                        idempotency_key: customer_key.clone(),
+                    },
+                ),
+                idempotency_key: IdempotencyKey(customer_key),
+            });
+        }
+
+        if let Some(proposal) = owner_notification_proposal(&event.kind) {
+            let owner_key = format!("{session_id}:{sequence}:owner_counter");
+            effects.push(Effect::SendNotification {
+                message: NotificationQueueMessage::OwnerSessionNotification(
+                    OwnerSessionNotificationJob {
+                        session_id: session_id.to_string(),
+                        organisation_id: organisation_id.clone(),
+                        owner_user_id: initialization.owner_user_id.clone(),
+                        customer_contact_display: initialization.customer_contact_display.clone(),
+                        offer_name: initialization.public_offer.name.clone(),
+                        total: proposal.total,
+                        currency: proposal.currency.clone(),
+                        message_id: format!("haggle:{owner_key}"),
+                        idempotency_key: owner_key.clone(),
+                    },
+                ),
+                idempotency_key: IdempotencyKey(owner_key),
+            });
         }
 
         if matches!(event.kind, HaggleSessionEventKind::ProposalAccepted { .. })
@@ -306,5 +279,56 @@ impl<E: EffectExecutor> ProcessManager<E> {
         info!("Processing HaggleSession effects");
         self.process_new_events()?;
         self.dispatch_pending_effects().await
+    }
+}
+
+fn owner_notification_proposal(kind: &HaggleSessionEventKind) -> Option<&Proposal> {
+    match kind {
+        HaggleSessionEventKind::CounterProposed { proposal }
+            if proposal.proposer == ParticipantRole::Customer =>
+        {
+            Some(proposal)
+        }
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use lets_haggle_cloud_core::BillingMode;
+
+    use super::*;
+
+    fn proposal(proposer: ParticipantRole) -> Proposal {
+        Proposal {
+            proposal_version: 2,
+            based_on_version: Some(1),
+            proposer,
+            currency: "gbp".into(),
+            billing_mode: BillingMode::OneTime,
+            billing_interval: None,
+            items: Vec::new(),
+            total: 0,
+            note: None,
+            terms_hash: "terms_hash".into(),
+            created_at: "2026-07-21T20:00:00Z".into(),
+        }
+    }
+
+    #[test]
+    fn owner_notification_requires_a_customer_counter() {
+        assert!(owner_notification_proposal(&HaggleSessionEventKind::Initialized).is_none());
+        assert!(
+            owner_notification_proposal(&HaggleSessionEventKind::CounterProposed {
+                proposal: proposal(ParticipantRole::Owner),
+            })
+            .is_none()
+        );
+        assert!(
+            owner_notification_proposal(&HaggleSessionEventKind::CounterProposed {
+                proposal: proposal(ParticipantRole::Customer),
+            })
+            .is_some()
+        );
     }
 }

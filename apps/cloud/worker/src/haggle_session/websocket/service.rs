@@ -52,7 +52,11 @@ impl SessionWebSocketService {
         })?;
         send_snapshot(&server, &session, &user)?;
         info!(user_id = %user.user_id, "Haggle realtime connection opened");
-        Response::from_websocket(client)
+        let mut response = Response::from_websocket(client)?;
+        response
+            .headers_mut()
+            .set("Sec-WebSocket-Protocol", "lets-haggle")?;
+        Ok(response)
     }
 
     pub fn handle_message(

@@ -224,10 +224,12 @@ Keep hidden floors visually separate from customer-visible configuration. Includ
 a test matrix that demonstrates the lowest and highest possible basket before
 activation.
 
-### Incoming session
+### Incoming proposal
 
-The owner notification opens a Clerk-protected route. The owner sees the proposal
-diff first, then the whole basket and history. The two useful actions dominate:
+Session initialization appears in the owner inbox without sending an email while
+the customer has the turn. After a customer counter, the owner notification opens
+a Clerk-protected route. The owner sees the proposal diff first, then the whole
+basket and history. The two useful actions dominate:
 
 - Accept this offer
 - Make a counteroffer

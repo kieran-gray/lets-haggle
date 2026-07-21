@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { createRealtimeConnection } from "./realtime";
+import { createRealtimeConnection, isNewerRealtimeSnapshot } from "./realtime";
 
 class FakeSocket {
   closeCount = 0;
@@ -48,7 +48,8 @@ function manualScheduler() {
     },
     runNext(): void {
       const next = tasks.entries().next().value as
-        [number, () => void] | undefined;
+        | [number, () => void]
+        | undefined;
       if (!next) return;
       tasks.delete(next[0]);
       next[1]();
@@ -64,6 +65,7 @@ function harness() {
   const sockets: FakeSocket[] = [];
   const receive = vi.fn();
   let eligible = true;
+  let recover: (() => void) | null = null;
   const connection = createRealtimeConnection({
     eligible: () => eligible,
     createSocket: () => {
@@ -74,9 +76,18 @@ function harness() {
     receive,
     schedule: (callback) => scheduler.schedule(callback),
     cancel: (timer) => scheduler.cancel(timer),
+    addRecoveryListeners(listener) {
+      recover = listener;
+      return () => {
+        recover = null;
+      };
+    },
   });
   return {
     connection,
+    recover() {
+      recover?.();
+    },
     receive,
     scheduler,
     sockets,
@@ -87,6 +98,13 @@ function harness() {
 }
 
 describe("widget realtime lifecycle", () => {
+  it("applies only snapshots that advance the session version", () => {
+    expect(isNewerRealtimeSnapshot(undefined, 1)).toBe(true);
+    expect(isNewerRealtimeSnapshot(3, 2)).toBe(false);
+    expect(isNewerRealtimeSnapshot(3, 3)).toBe(false);
+    expect(isNewerRealtimeSnapshot(3, 4)).toBe(true);
+  });
+
   it("opens one socket and reconnects after an unexpected close", () => {
     const { connection, scheduler, sockets } = harness();
 
@@ -146,5 +164,23 @@ describe("widget realtime lifecycle", () => {
     setEligible(false);
     sockets[1].emitClose();
     expect(scheduler.pending()).toBe(0);
+  });
+
+  it("replaces a stale socket when the browser returns online or visible", () => {
+    const { connection, recover, scheduler, sockets } = harness();
+
+    connection.start();
+    recover();
+
+    expect(sockets[0].closeCount).toBe(1);
+    expect(sockets).toHaveLength(2);
+    expect(scheduler.pending()).toBe(0);
+
+    sockets[1].emitClose();
+    expect(scheduler.pending()).toBe(1);
+    recover();
+
+    expect(scheduler.pending()).toBe(0);
+    expect(sockets).toHaveLength(3);
   });
 });

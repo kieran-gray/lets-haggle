@@ -87,7 +87,8 @@ decrypts customer contact data only for delivery, resolves a verified Clerk owne
 address, uses stable provider idempotency keys, and records the accepted or
 attention delivery state back into the Session aggregate. Resume GET requests are
 side-effect free; the same-site confirmation POST consumes the one-time secret and
-rotates the participant token version.
+rotates the participant token version. Session initialization updates the owner
+inbox without email, while a customer counter sends the owner an actionable alert.
 
 Architecture hardening completed on 2026-07-17 makes the stored deadline
 authoritative in every participant decision, runs expiry before alarm-driven
@@ -217,7 +218,7 @@ Do not replace these with new frameworks during the hackathon.
 - choose which products and amounts are negotiable
 - exact allowed origin
 - embed preview and active or paused state
-- live owner notification and session route
+- live owner inbox and actionable counter notification with a session route
 - accept, counter, or decline
 
 ### Customer
@@ -434,7 +435,8 @@ Automate or rehearse:
 
 - wrong origin and missing origin
 - expired or replayed Turnstile token
-- one submitted email creating one active session and one owner notification
+- one submitted email creating one active session without an owner email
+- one customer counter creating one owner notification
 - resume-link replay, expiry, scanner prefetch, and participant-token rotation
 - delayed or rejected customer email not blocking negotiation
 - wrong Clerk organization and right user
@@ -479,7 +481,7 @@ Cut in this order:
 2. multiple offers per owner
 3. annual billing
 4. self-serve merchant integration-key management, use a seeded scoped key
-5. customer turn-reminder email, retain the initial owner session notification
+5. customer turn-reminder email, retain actionable owner counter notifications
 6. advanced origin editor, seed one exact origin
 
 Do not cut:

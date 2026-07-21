@@ -247,9 +247,10 @@ turn ownership, complete proposal snapshots, exact-version acceptance, command
 idempotency, expiry alarms, role-safe realtime snapshots, and persisted effect
 ledger entries. The customer entry binds grants to exact origins and keeps participant
 credentials in memory. The owner uses a real projected inbox and Clerk-protected
-session room. Initial session effects queue both the customer return email and the
-owner alert; provider results return as internal Session commands. Customer return
-links require an explicit confirmation POST before the secret is consumed and the
+session room. Initial session effects queue the customer return email while the
+owner inbox updates without email; a customer counter queues the actionable owner
+alert. Provider results return as internal Session commands. Customer return links
+require an explicit confirmation POST before the secret is consumed and the
 participant token version rotates.
 
 Post-review hardening on 2026-07-17 made stored absolute deadlines authoritative

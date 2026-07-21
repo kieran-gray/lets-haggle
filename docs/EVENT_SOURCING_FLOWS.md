@@ -118,7 +118,7 @@ counter, accept, decline, resume, expire, or prepare Checkout.
 | Request session | `SessionRequest` | `RequestHaggleSession` | `HaggleSessionRequested` | Initialize target Session DO |
 | Confirm initialization | `SessionRequest` | `ConfirmHaggleSessionInitialized` | `HaggleSessionInitializationConfirmed` | None |
 | Mirror session state | `SessionRequest` | `RecordHaggleSessionSummary` | `HaggleSessionSummaryRecorded` when newer | None |
-| Initialize session | `HaggleSession` | internal initialization | `HaggleSessionInitialized` | Initial customer email, owner email, Organisation confirmation and summary |
+| Initialize session | `HaggleSession` | internal initialization | `HaggleSessionInitialized` | Initial customer email, Organisation confirmation and summary |
 | Resume customer | `HaggleSession` | `ResumeCustomerSession` | `HaggleCustomerResumed` | Owner-inbox summary |
 | Counter | `HaggleSession` | `MakeCounterProposal` | `HaggleCounterProposed` | Owner email for a customer counter; owner-inbox summary |
 | Accept | `HaggleSession` | `AcceptProposal` | `HaggleProposalAccepted` | Stripe Checkout job when configured; owner-inbox summary |
@@ -250,7 +250,7 @@ the Organisation DO. Additional effects are:
 
 | Event | Additional effects |
 | --- | --- |
-| `HaggleSessionInitialized` | Customer resume email, owner notification, Organisation initialization confirmation |
+| `HaggleSessionInitialized` | Customer resume email, Organisation initialization confirmation |
 | Customer `HaggleCounterProposed` | Owner notification |
 | `HaggleProposalAccepted` with Stripe preparation | Stripe Checkout job |
 

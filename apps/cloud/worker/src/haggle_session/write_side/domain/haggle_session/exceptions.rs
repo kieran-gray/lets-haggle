@@ -8,6 +8,7 @@ pub enum HaggleSessionError {
     IdentityMismatch,
     VersionConflict,
     ProposalConflict,
+    CheckoutConflict(&'static str),
     SessionClosed,
     InvalidProposal(String),
     InvalidResumeSecret,
@@ -23,6 +24,9 @@ impl fmt::Display for HaggleSessionError {
             Self::VersionConflict => write!(formatter, "The haggle changed. Reload and try again"),
             Self::ProposalConflict => {
                 write!(formatter, "The proposal changed. Reload and try again")
+            }
+            Self::CheckoutConflict(field) => {
+                write!(formatter, "Checkout result does not match {field}")
             }
             Self::SessionClosed => write!(formatter, "This haggle is closed"),
             Self::InvalidProposal(message) => write!(formatter, "{message}"),

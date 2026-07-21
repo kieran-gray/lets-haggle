@@ -1,7 +1,7 @@
 const letsHaggleOfferIds = {
-  "Focused project sprint": "YOUR_PROJECT_SPRINT_OFFER_ID",
-  "Campaign launch system": "YOUR_CAMPAIGN_SYSTEM_OFFER_ID",
-  "Annual creative partnership": "YOUR_ANNUAL_PARTNERSHIP_OFFER_ID",
+  "Annual creative partnership": "ofr_live.b3JnXzNHcEhQVThoWFU1VkY1d1BDNFlxcHdDUWJlWg.ZZvfL7mNESVul-nK-HNASQ",
+  "Focused project sprint": "ofr_live.b3JnXzNHcEhQVThoWFU1VkY1d1BDNFlxcHdDUWJlWg.KDH4a2wOfGtx3y8QOzFubQ",
+  "Campaign launch system": "ofr_live.b3JnXzNHcEhQVThoWFU1VkY1d1BDNFlxcHdDUWJlWg.iXfPBK3ghhiFwzLQOiR-KA"
 };
 
 window.NORTHLINE_DEMO = {
