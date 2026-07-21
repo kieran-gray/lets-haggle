@@ -6,6 +6,7 @@ import type {
 } from "@/lib/api";
 import { formatOfferMoney, isEligibleStripePrice } from "../model";
 import Field from "./Field";
+import SelectMenu from "./SelectMenu";
 import StageHeader from "./StageHeader";
 import type {
   ChangeConfiguration,
@@ -224,11 +225,18 @@ export default function PackageStage({
                   />
                 </Field>
                 <Field label="Product role">
-                  <select
-                    className="select select-bordered bg-base-200/60 w-full"
+                  <SelectMenu
+                    label="Product role"
                     value={item.required ? "required" : "optional"}
-                    onChange={(event) => {
-                      const required = event.target.value === "required";
+                    options={[
+                      {
+                        value: "required",
+                        label: "Required in every proposal",
+                      },
+                      { value: "optional", label: "Optional product" },
+                    ]}
+                    onChange={(value) => {
+                      const required = value === "required";
                       if (required) {
                         const quantity = Math.max(1, item.quantity);
                         updateItem(index, {
@@ -258,10 +266,7 @@ export default function PackageStage({
                         maximum_quantity: Math.max(1, policy.maximum_quantity),
                       });
                     }}
-                  >
-                    <option value="required">Required in every proposal</option>
-                    <option value="optional">Optional product</option>
-                  </select>
+                  />
                 </Field>
               </div>
             </section>
@@ -337,18 +342,50 @@ function StripeCatalogSelection({
   const selectionIsEligible = prices.some(
     (price) => price.catalog_price_id === selectedCatalogPriceId,
   );
+  const emptyLabel = !connection
+    ? "Reconnect Stripe in Settings first"
+    : !catalog
+      ? "Refresh the Stripe catalog first"
+      : prices.length
+        ? "Choose a Product and Price"
+        : deriveOfferDetails
+          ? "No active fixed Prices are available"
+          : "No Prices match this offer";
+  const options = [
+    { value: "", label: emptyLabel },
+    ...(selectedCatalogPriceId && !selectionIsEligible
+      ? [
+          {
+            value: selectedCatalogPriceId,
+            label: "Selected Price is no longer available",
+            disabled: true,
+          },
+        ]
+      : []),
+    ...prices.map((price) => {
+      const product = products.get(price.catalog_product_id);
+      return {
+        value: price.catalog_price_id,
+        label: `${product?.name ?? "Stripe Product"} · ${formatOfferMoney(
+          price.unit_amount ?? 0,
+          price.currency,
+        )}${priceCadence(price)}`,
+      };
+    }),
+  ];
 
   return (
     <div className="border-base-300 bg-base-100 grid gap-3 border p-3 sm:col-span-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
       <Field label="Stripe Product and Price" requirement="required">
-        <select
-          className="select select-bordered bg-base-200/60 w-full"
+        <SelectMenu
+          label="Stripe Product and Price"
           value={selectedCatalogPriceId ?? ""}
           disabled={!connection || !catalog || !prices.length}
           required
-          onChange={(event) => {
+          options={options}
+          onChange={(value) => {
             const price = prices.find(
-              (candidate) => candidate.catalog_price_id === event.target.value,
+              (candidate) => candidate.catalog_price_id === value,
             );
             const product = price
               ? products.get(price.catalog_product_id)
@@ -359,37 +396,7 @@ function StripeCatalogSelection({
             }
             selectPrice(product, price);
           }}
-        >
-          <option value="">
-            {!connection
-              ? "Reconnect Stripe in Settings first"
-              : !catalog
-                ? "Refresh the Stripe catalog first"
-                : prices.length
-                  ? "Choose a Product and Price"
-                  : deriveOfferDetails
-                    ? "No active fixed Prices are available"
-                    : "No Prices match this offer"}
-          </option>
-          {selectedCatalogPriceId && !selectionIsEligible && (
-            <option value={selectedCatalogPriceId} disabled>
-              Selected Price is no longer available
-            </option>
-          )}
-          {prices.map((price) => {
-            const product = products.get(price.catalog_product_id);
-            return (
-              <option
-                key={price.catalog_price_id}
-                value={price.catalog_price_id}
-              >
-                {product?.name ?? "Stripe Product"} ·{" "}
-                {formatOfferMoney(price.unit_amount ?? 0, price.currency)}
-                {priceCadence(price)}
-              </option>
-            );
-          })}
-        </select>
+        />
       </Field>
       <div className="min-w-40 sm:text-right">
         <span className="text-base-content/40 block font-mono text-[10px] tracking-[0.1em] uppercase">
