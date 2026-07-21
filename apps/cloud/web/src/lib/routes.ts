@@ -9,6 +9,8 @@ export const routes = {
   offers: "/offers",
   newOffer: "/offers/new",
   offer: (id: string) => `/offers/${id}`,
+  offerAccess: (id: string) => `/offers/${id}?stage=customer-access`,
+  offerInstall: (id: string) => `/offers/${id}/install`,
   settings: "/settings",
   stripeSettings: "/settings/stripe",
 } as const;

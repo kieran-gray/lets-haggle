@@ -5,8 +5,10 @@ It deploys to `https://demo.lets-haggle.com` and has no backend or build step.
 
 ## Configure the offer
 
-Set the three active production Offer IDs in `public/config.js`. The plan copy,
-line items, and display prices are already aligned with the local Northline demo.
+Set the three active production Offer IDs in the `letsHaggleOfferIds` block at
+the top of `public/config.js`. The widget loader is already installed once in
+`public/index.html`; do not add one script per Offer. The plan copy, line items,
+and display prices are already aligned with the local Northline demo.
 
 Replace only these placeholder values and keep the rest of each Offer object
 intact:

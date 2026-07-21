@@ -111,18 +111,19 @@ payment handoff stay in the context of an Offer. This keeps the primary navigati
 aligned with the owner's actual work while giving the organisation-wide connection
 a stable maintenance home.
 
-| Route                    | Screen                 | Primary job                                       |
-| ------------------------ | ---------------------- | ------------------------------------------------- |
-| `/`                      | Owner Home             | Show the next action and own required first setup |
-| `/haggles`               | Haggle inbox           | Find the session that needs a response            |
-| `/haggles/[session_id]`  | Owner negotiation room | Accept, counter, decline, or resolve attention    |
-| `/offers`                | Offer library          | Find, create, activate, pause, or retire an offer |
-| `/offers/new`            | New Offer flow         | Create a complete draft                           |
-| `/offers/[offer_id]`     | Offer flow             | Configure and safely activate an offer            |
-| `/settings`              | Redirect               | Send an owner to Stripe connection settings       |
-| `/settings/stripe`       | Stripe Settings        | Connect once, refresh catalog, reconnect, or stop |
-| `/sign-in`, `/sign-up`   | Clerk authentication   | Authenticate an owner                             |
-| `/onboarding/[...index]` | Owner onboarding       | Select or create the Clerk organization           |
+| Route                        | Screen                 | Primary job                                       |
+| ---------------------------- | ---------------------- | ------------------------------------------------- |
+| `/`                          | Owner Home             | Show the next action and own required first setup |
+| `/haggles`                   | Haggle inbox           | Find the session that needs a response            |
+| `/haggles/[session_id]`      | Owner negotiation room | Accept, counter, decline, or resolve attention    |
+| `/offers`                    | Offer library          | Find, create, activate, pause, or retire an offer |
+| `/offers/new`                | New Offer flow         | Create a complete draft                           |
+| `/offers/[offer_id]`         | Offer flow             | Configure and safely activate an offer            |
+| `/offers/[offer_id]/install` | Widget installation    | Copy one loader and connect the exact Offer       |
+| `/settings`                  | Redirect               | Send an owner to Stripe connection settings       |
+| `/settings/stripe`           | Stripe Settings        | Connect once, refresh catalog, reconnect, or stop |
+| `/sign-in`, `/sign-up`       | Clerk authentication   | Authenticate an owner                             |
+| `/onboarding/[...index]`     | Owner onboarding       | Select or create the Clerk organization           |
 
 ## Island and read-model map
 
@@ -134,6 +135,7 @@ a stable maintenance home.
 | `OfferLibrary`        | owner-safe Offer list      | Organisation          | `/offers`                           |
 | `StripeSettings`      | owner-safe connection list | Organisation          | `/settings/stripe`                  |
 | `OfferWorkbench`      | `OfferWorkbenchReadModel`  | Organisation          | `/offers/new`, `/offers/[offer_id]` |
+| `WidgetInstall`       | owner-safe Offer list      | Organisation          | `/offers/[offer_id]/install`        |
 | Customer widget       | role-safe customer Haggle  | Session               | embedded widget                     |
 
 The widget bootstrap is not an Astro island. Its small loader and iframe app use a
@@ -317,6 +319,21 @@ catalog references. The screen covers `CreateOffer`,
 `UpdateOfferConfiguration`, `ActivateOffer`, and `PauseOffer`. Activation presents
 the exact baseline, mutable fields, policy examples, origins, currency, cadence,
 and terms before the command is available.
+
+### Offer installation
+
+Installation remains inside one Offer rather than becoming primary navigation.
+An active Offer's Review stage links to `/offers/[offer_id]/install`. The page
+uses the owner-safe Offer list as its one root read model so it can show the
+current Offer's lifecycle and origins while also producing one shared loader and
+the IDs for every active Offer on a multi-offer page.
+
+The focal output is copy-pasteable code. The default mode installs the accessible
+floating launcher for the current Offer and lets the owner choose its corner. A
+second mode installs the loader once, copies all active Offer IDs together, and
+shows how to connect a merchant-owned button through `window.LetsHaggle.init`.
+The page also documents exact-origin setup, a private-window publish check, and
+the required CSP sources without exposing private policy or Stripe references.
 
 ### 5. Home, Stripe connection, and catalog refresh
 

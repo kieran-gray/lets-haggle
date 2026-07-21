@@ -7,7 +7,7 @@
   Cross-Origin-Opener-Policy: same-origin
   Cross-Origin-Resource-Policy: same-origin
   Cache-Control: public, max-age=0, must-revalidate
-  Content-Security-Policy: default-src 'self'; base-uri 'self'; frame-ancestors 'none'; object-src 'none'; form-action 'self'; upgrade-insecure-requests; img-src 'self' data:; font-src 'self'; style-src 'self'; script-src 'self' https://haggle.lets-haggle.com https://challenges.cloudflare.com; connect-src 'self' https://haggle.lets-haggle.com wss://haggle.lets-haggle.com https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com
+  Content-Security-Policy: default-src 'self'; base-uri 'self'; frame-ancestors 'none'; object-src 'none'; form-action 'self'; upgrade-insecure-requests; img-src 'self' data:; font-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' https://haggle.lets-haggle.com https://challenges.cloudflare.com; connect-src 'self' https://haggle.lets-haggle.com wss://haggle.lets-haggle.com https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com
 
 /styles.css
   Cache-Control: public, max-age=3600, must-revalidate

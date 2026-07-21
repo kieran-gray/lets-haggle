@@ -1,8 +1,14 @@
+const letsHaggleOfferIds = {
+  "Focused project sprint": "YOUR_PROJECT_SPRINT_OFFER_ID",
+  "Campaign launch system": "YOUR_CAMPAIGN_SYSTEM_OFFER_ID",
+  "Annual creative partnership": "YOUR_ANNUAL_PARTNERSHIP_OFFER_ID",
+};
+
 window.NORTHLINE_DEMO = {
   endpoint: "https://haggle.lets-haggle.com",
   offers: [
     {
-      offerId: "YOUR_PROJECT_SPRINT_OFFER_ID",
+      offerId: letsHaggleOfferIds["Focused project sprint"],
       name: "Focused project sprint",
       description:
         "A senior team for two focused weeks, with optional workshop and testing support when the brief needs it.",
@@ -32,7 +38,7 @@ window.NORTHLINE_DEMO = {
       ],
     },
     {
-      offerId: "YOUR_CAMPAIGN_SYSTEM_OFFER_ID",
+      offerId: letsHaggleOfferIds["Campaign launch system"],
       name: "Campaign launch system",
       description:
         "A launch idea, visual language, and channel-ready toolkit, with optional film and social rollout support.",
@@ -62,7 +68,7 @@ window.NORTHLINE_DEMO = {
       ],
     },
     {
-      offerId: "YOUR_ANNUAL_PARTNERSHIP_OFFER_ID",
+      offerId: letsHaggleOfferIds["Annual creative partnership"],
       name: "Annual creative partnership",
       description:
         "A reserved creative team with production support and optional priority access for the work that shapes your year.",

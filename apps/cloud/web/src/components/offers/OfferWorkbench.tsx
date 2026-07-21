@@ -33,6 +33,15 @@ import StageRail, { offerStages } from "./workbench/StageRail";
 
 type Operation = "save" | "activate" | "pause" | null;
 
+function initialStage(offerId?: string): number {
+  if (!offerId) return 0;
+  const requested = new URLSearchParams(window.location.search).get("stage");
+  const requestedIndex = offerStages.findIndex(
+    (candidate) => candidate.slug === requested,
+  );
+  return requestedIndex >= 0 ? requestedIndex : offerStages.length - 1;
+}
+
 export default function OfferWorkbench({
   org,
   offerId,
@@ -44,7 +53,7 @@ export default function OfferWorkbench({
   const [configuration, setConfiguration] = useState<OfferConfiguration>(() =>
     newOfferConfiguration(org.name),
   );
-  const [stage, setStage] = useState(offerId ? 4 : 0);
+  const [stage, setStage] = useState(() => initialStage(offerId));
   const [dirty, setDirty] = useState(false);
   const [operation, setOperation] = useState<Operation>(null);
   const [pendingVersion, setPendingVersion] = useState<number | null>(null);
@@ -503,6 +512,9 @@ export default function OfferWorkbench({
                 operation={operation}
                 syncPending={syncPending}
                 canSave={canSave}
+                installHref={
+                  offer ? routes.offerInstall(offer.offer_id) : undefined
+                }
                 goTo={goTo}
                 save={save}
                 activate={activate}

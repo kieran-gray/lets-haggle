@@ -7,7 +7,6 @@ const money = new Intl.NumberFormat("en-GB", {
 
 let selected;
 let widget;
-let widgetScript;
 
 const elements = {
   list: document.querySelector("#programme-list"),
@@ -25,26 +24,6 @@ function offerTotal(offer) {
   return offer.items
     .filter((item) => item.required)
     .reduce((total, item) => total + item.unitAmount, 0);
-}
-
-function loadWidget() {
-  if (window.LetsHaggle) return Promise.resolve();
-  if (widgetScript) return widgetScript;
-
-  widgetScript = new Promise((resolve, reject) => {
-    const script = document.createElement("script");
-    script.src = `${config.endpoint.replace(/\/+$/, "")}/v1/embed.js`;
-    script.dataset.lhAuto = "false";
-    script.addEventListener("load", resolve, { once: true });
-    script.addEventListener(
-      "error",
-      () => reject(new Error("The Lets Haggle widget could not be loaded.")),
-      { once: true },
-    );
-    document.head.append(script);
-  });
-
-  return widgetScript;
 }
 
 function manifestRow(item, optional) {
@@ -191,9 +170,8 @@ async function openSelected() {
   elements.status.hidden = true;
 
   try {
-    await loadWidget();
     if (!window.LetsHaggle) {
-      throw new Error("The Lets Haggle API was not found.");
+      throw new Error("The Lets Haggle script could not be loaded.");
     }
     widget ??= window.LetsHaggle.init({
       endpoint: config.endpoint,

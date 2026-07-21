@@ -1,9 +1,13 @@
 export const offerStages = [
-  { label: "Product", short: "Product" },
-  { label: "Offer details", short: "Details" },
-  { label: "Flexibility", short: "Flexibility" },
-  { label: "Customer access", short: "Access" },
-  { label: "Review", short: "Review" },
+  { label: "Product", short: "Product", slug: "product" },
+  { label: "Offer details", short: "Details", slug: "offer-details" },
+  { label: "Flexibility", short: "Flexibility", slug: "flexibility" },
+  {
+    label: "Customer access",
+    short: "Access",
+    slug: "customer-access",
+  },
+  { label: "Review", short: "Review", slug: "review" },
 ] as const;
 
 export default function StageRail({

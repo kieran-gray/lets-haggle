@@ -527,6 +527,33 @@ No deployment or remote-resource command has been run. Active Wrangler configs
 remain intentionally non-deployable until Lets Haggle KV, Turnstile, Clerk, domain,
 and secret values replace the explicit placeholders.
 
+## Follow-on: Offer installation
+
+Status: Complete
+
+The owner desk now links an active Offer's Review stage to its own installation
+page. The page generates the exact floating-launcher script, supports every widget
+corner, exposes the current public Offer ID separately, and keeps lifecycle and
+exact-origin readiness visible beside the code. A multi-offer path emits one
+shared loader, all active Offer IDs in one copy action, and an example
+merchant-owned button using the public widget handle.
+
+The standalone Northline demo now declares the loader once in its HTML instead of
+injecting it on demand. Its three Offer ID placeholders are grouped at the top of
+`public/config.js`, so preparing the deployed demo requires one compact edit and
+does not duplicate the loader for each programme.
+
+| Gate                    | Result | Notes                                                                                                                                              |
+| ----------------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Web typecheck           | Passed | Astro reports 0 errors and the existing 5 non-blocking hints.                                                                                      |
+| Web lint                | Passed | ESLint reports no errors.                                                                                                                          |
+| Web tests               | Passed | All 8 files and 26 tests pass, including generated loader, Offer ID manifest, CSP, and route coverage.                                             |
+| Demo source checks      | Passed | Both standalone demo JavaScript files pass `node --check`.                                                                                         |
+| Web and widget build    | Passed | `npm run demo` rebuilt the widget bundles, Rust Workers, and owner app before starting the seeded stack.                                           |
+| Desktop and mobile pass | Passed | Headless Chrome at 1440×1200 and 390×844 shows the install spine, controls, code surface, and origin rail without clipping or horizontal overflow. |
+
+No deployment or remote-resource command was run.
+
 ## Full local judge environment
 
 Status: design complete, implementation pending

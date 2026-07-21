@@ -151,6 +151,20 @@ first choice derives the Offer name when blank, currency, cadence, immutable
 amount, policy bounds, and connection before the merchant configures
 negotiability.
 
+### Follow-on: Make Offer installation copy-pasteable
+
+Status: Complete
+
+- [x] Add an Offer-specific installation route from the active Offer review.
+- [x] Generate a floating-button snippet with the exact public Offer ID.
+- [x] Support one shared loader plus every active Offer ID for multi-offer pages.
+- [x] Show exact allowed origins, activation state, CSP sources, and a publish check.
+- [x] Install the loader once in the standalone Northline demo and group its three Offer ID placeholders.
+- [x] Verify the owner page at desktop and mobile widths and run the focused web checks.
+
+This slice completed on 2026-07-21. It does not deploy the owner app, widget, or
+standalone demo site.
+
 ## Goal
 
 Ship one polished, undeniable end-to-end result:

@@ -15,6 +15,7 @@ export default function ReviewStage({
   operation,
   syncPending,
   canSave,
+  installHref,
   goTo,
   save,
   activate,
@@ -32,6 +33,7 @@ export default function ReviewStage({
   operation: "save" | "activate" | "pause" | null;
   syncPending: boolean;
   canSave: boolean;
+  installHref?: string;
   goTo: (stage: number) => void;
   save: () => Promise<void>;
   activate: () => Promise<void>;
@@ -173,6 +175,16 @@ export default function ReviewStage({
               ))}
             </ul>
           </section>
+        ) : lifecycle === "active" ? (
+          <section className="border-success/30 bg-success/5 border p-4">
+            <h3 className="text-success text-sm font-semibold">
+              Active and ready to install
+            </h3>
+            <p className="text-base-content/55 mt-1 text-xs leading-5">
+              Add the offer-specific button to your website, then test it from
+              an approved address.
+            </p>
+          </section>
         ) : (
           <section className="border-success/30 bg-success/5 border p-4">
             <h3 className="text-success text-sm font-semibold">
@@ -212,14 +224,21 @@ export default function ReviewStage({
             </button>
           )}
           {offerExists && lifecycle === "active" && (
-            <button
-              type="button"
-              className="btn btn-ghost btn-sm text-warning"
-              disabled={Boolean(operation) || syncPending}
-              onClick={() => void pause()}
-            >
-              {operation === "pause" ? "Pausing…" : "Pause offer"}
-            </button>
+            <>
+              {!dirty && installHref && (
+                <a href={installHref} className="btn btn-primary btn-sm">
+                  Install widget
+                </a>
+              )}
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm text-warning"
+                disabled={Boolean(operation) || syncPending}
+                onClick={() => void pause()}
+              >
+                {operation === "pause" ? "Pausing…" : "Pause offer"}
+              </button>
+            </>
           )}
         </div>
       </div>
